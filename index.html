@@ -110,7 +110,7 @@
     }
 
     /**
-     * Konfigurasi Sinkronisasi Supabase & Realtime
+     * Konfigurasi Sinkronisasi Supabase & Realtime (Dengan Deteksi Status & Resolusi Versi)
      */
     const SUPABASE_URL = 'https://qrdfqerisehhrmlvvgxk.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_YlaPGk6JSS19Exz6urdOaA_y9_-pDig';
@@ -122,61 +122,102 @@
         : null;
 
     let cloudSyncVersion = 0;
+    let hasInitialCloudPullCompleted = false;
     let isApplyingRemoteUpdate = false;
     let cloudSyncTimer = null;
+    let cloudSyncStatus = supabaseClient ? 'connecting' : 'local-only';
+    let cloudLastError = '';
 
-    async function pullLatestStateFromCloud() {
+    async function pullLatestStateFromCloud(showNotification = false) {
       if (!supabaseClient) return;
       try {
         const { data, error } = await supabaseClient
           .from('kmp_sync_state')
-          .select('state_data, version')
+          .select('state_data, version, updated_at, updated_by')
           .eq('id', SYNC_ROW_ID)
           .maybeSingle();
 
         if (error) {
-          console.warn('Gagal mengambil data cloud:', error.message);
+          cloudSyncStatus = 'error';
+          cloudLastError = error.message;
+          updateStatusIndicators();
+          console.error('Supabase Pull Error:', error);
+          showToast(`Gagal sinkron Cloud: ${error.message}`, 'error');
           return;
         }
 
+        cloudSyncStatus = 'synced';
+        cloudLastError = '';
+
         if (data && data.state_data && Object.keys(data.state_data).length > 0) {
           const remoteVersion = Number(data.version || 1);
-          if (remoteVersion >= cloudSyncVersion) {
+          if (!hasInitialCloudPullCompleted || remoteVersion > cloudSyncVersion) {
             isApplyingRemoteUpdate = true;
             appState = data.state_data;
             cloudSyncVersion = remoteVersion;
             localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
             renderApp();
             isApplyingRemoteUpdate = false;
+            if (showNotification) {
+              showToast(`Data terbaru dari cloud dimuat (v${remoteVersion}).`, 'info');
+            }
           }
-        } else {
+        } else if (!hasInitialCloudPullCompleted) {
+          hasInitialCloudPullCompleted = true;
           await pushStateToCloudNow();
         }
+
+        hasInitialCloudPullCompleted = true;
+        updateStatusIndicators();
       } catch (err) {
-        console.warn('Error sinkronisasi awal:', err);
+        cloudSyncStatus = 'error';
+        cloudLastError = err.message || 'Koneksi gagal';
+        updateStatusIndicators();
       }
     }
 
     async function pushStateToCloudNow() {
       if (!supabaseClient || isApplyingRemoteUpdate) return;
+      if (!hasInitialCloudPullCompleted) {
+        await pullLatestStateFromCloud(false);
+      }
       try {
-        cloudSyncVersion = Number(cloudSyncVersion || 0) + 1;
+        const { data: latestRow } = await supabaseClient
+          .from('kmp_sync_state')
+          .select('version')
+          .eq('id', SYNC_ROW_ID)
+          .maybeSingle();
+
+        const serverVersion = Number(latestRow?.version || cloudSyncVersion || 0);
+        const nextVersion = Math.max(cloudSyncVersion, serverVersion) + 1;
         const actor = authSession?.nama || authSession?.username || 'Sistem';
+
         const { error } = await supabaseClient
           .from('kmp_sync_state')
           .upsert({
             id: SYNC_ROW_ID,
             state_data: appState,
-            version: cloudSyncVersion,
+            version: nextVersion,
             updated_at: new Date().toISOString(),
             updated_by: actor
           }, { onConflict: 'id' });
 
         if (error) {
-          console.warn('Gagal mengirim data ke cloud:', error.message);
+          cloudSyncStatus = 'error';
+          cloudLastError = error.message;
+          updateStatusIndicators();
+          showToast(`Gagal menyimpan ke Cloud: ${error.message}`, 'error');
+          return;
         }
+
+        cloudSyncVersion = nextVersion;
+        cloudSyncStatus = 'synced';
+        cloudLastError = '';
+        updateStatusIndicators();
       } catch (err) {
-        console.warn('Error kirim data ke cloud:', err);
+        cloudSyncStatus = 'error';
+        cloudLastError = err.message || 'Gagal kirim ke cloud';
+        updateStatusIndicators();
       }
     }
 
@@ -185,7 +226,7 @@
       clearTimeout(cloudSyncTimer);
       cloudSyncTimer = setTimeout(() => {
         pushStateToCloudNow();
-      }, 400);
+      }, 350);
     }
 
     function subscribeRealtimeStateChanges() {
@@ -210,13 +251,24 @@
               cloudSyncVersion = incomingVersion;
               localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
               renderApp();
-              showToast('Data diperbarui secara real-time dari perangkat lain.', 'info');
+              showToast(`Data diperbarui real-time oleh ${row.updated_by || 'perangkat lain'}.`, 'info');
               isApplyingRemoteUpdate = false;
             }
           }
         )
-        .subscribe();
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            cloudSyncStatus = 'synced';
+            updateStatusIndicators();
+          }
+        });
     }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        pullLatestStateFromCloud(false);
+      }
+    });
 
     /**
      * Inisialisasi Data Dummy Realistis
@@ -808,15 +860,20 @@
       const syncInfo = document.getElementById('storage-sync-info');
       const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
       if (badge) {
-        const hasCloud = Boolean(supabaseClient);
-        badge.className = isOnline
-          ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-200'
-          : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200';
-        badge.innerHTML = isOnline
-          ? (hasCloud
-              ? '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Online &bull; Tersinkron Cloud'
-              : '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Online &bull; Tersimpan Lokal')
-          : '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Offline Mode &bull; Tersimpan Lokal';
+        if (!isOnline) {
+          badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200';
+          badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Offline Mode &bull; Tersimpan Lokal';
+        } else if (cloudSyncStatus === 'error') {
+          badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold bg-merah-50 text-merah-800 border border-merah-200';
+          badge.title = cloudLastError;
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-merah-600"></span> Cloud Error (${escapeHtml(cloudLastError || 'Cek Tabel/RLS')})`;
+        } else if (cloudSyncStatus === 'synced') {
+          badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Online &bull; Cloud Aktif (v${cloudSyncVersion})`;
+        } else {
+          badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold bg-blue-50 text-blue-800 border border-blue-200';
+          badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-blue-500"></span> Menghubungkan Cloud...';
+        }
       }
       if (syncInfo && appState?.meta?.lastSavedAt) {
         const dt = new Date(appState.meta.lastSavedAt);
@@ -4031,6 +4088,9 @@
                 <input type="file" accept=".json,application/json" onchange="handleImportJsonBackup(event)" class="hidden" />
               </label>
               ${supabaseClient ? `
+                <button type="button" onclick="pullLatestStateFromCloud(true);" class="px-4 py-2.5 rounded-xl bg-sky-700 text-white font-bold cursor-pointer">
+                  Tarik Data Cloud Terbaru
+                </button>
                 <button type="button" onclick="pushStateToCloudNow(); showToast('Sinkronisasi paksa ke cloud dikirim.', 'info');" class="px-4 py-2.5 rounded-xl bg-blue-700 text-white font-bold cursor-pointer">
                   Push ke Cloud Sekarang
                 </button>
