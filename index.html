@@ -627,10 +627,15 @@
 
     let posCart = [];
     let posBuyerMode = 'NON_ANGGOTA';
-    let posSelectedBuyerId = 'UMUM';
+    let posSelectedBuyerId = '';
+    let posProductSearchQuery = '';
+    let posBarcodeInput = '';
+    let posLastScannedInfo = '';
+    let posAutoFocusBarcode = true;
     let posMemberSearchQuery = '';
     let posPaymentMethod = 'Tunai';
     let posCashReceived = '';
+    let showCashNumpad = true;
     let lastReceiptData = null;
     let productFilterLowStockOnly = false;
     let shiftHistoryFilterDate = '';
@@ -843,6 +848,13 @@
       backdrop.classList.remove('hidden');
       backdrop.classList.add('flex');
       if (window.lucide) lucide.createIcons();
+      if (authSession && (
+        authSession.role === 'kasir' ||
+        (authSession.role === 'manajer' && manajerActiveTab === 'kasir') ||
+        (authSession.role === 'pengurus' && pengurusActiveTab === 'kasir')
+      )) {
+        focusBarcodeScannerInput();
+      }
     }
 
     function closeModal(force = false) {
@@ -853,6 +865,9 @@
       backdrop.classList.add('hidden');
       backdrop.classList.remove('flex');
       box.innerHTML = '';
+      if (typeof focusBarcodeScannerInput === 'function') {
+        focusBarcodeScannerInput();
+      }
     }
 
     function updateStatusIndicators() {
@@ -2367,30 +2382,211 @@
       `;
     }
 
+    function focusBarcodeScannerInput() {
+      if (!posAutoFocusBarcode) return;
+      requestAnimationFrame(() => {
+        const el = document.getElementById('pos-barcode-input');
+        const activeTag = document.activeElement?.tagName;
+        if (el && (activeTag === 'BODY' || activeTag === 'BUTTON')) {
+          el.focus();
+        }
+      });
+    }
+
+    function getPosCartTotal() {
+      return posCart.reduce((sum, item) => sum + Number(item.hargaJual || 0) * Number(item.qty || 0), 0);
+    }
+
+    function getPosFilteredProducts() {
+      const q = posProductSearchQuery.trim().toLowerCase();
+      return (appState.products || []).filter((p) => {
+        if (!q) return true;
+        return (
+          String(p.nama || '').toLowerCase().includes(q) ||
+          String(p.barcode || '').toLowerCase().includes(q)
+        );
+      });
+    }
+
     function getPosFilteredMembers() {
       const q = posMemberSearchQuery.trim().toLowerCase();
       return (appState.members || []).filter((m) => {
         if (!q) return true;
         return (
-          m.namaLengkap.toLowerCase().includes(q) ||
-          m.nomorAnggota.toLowerCase().includes(q) ||
+          String(m.namaLengkap || '').toLowerCase().includes(q) ||
+          String(m.nomorAnggota || '').toLowerCase().includes(q) ||
           String(m.nik || '').includes(q)
         );
       });
     }
 
-    function addProductToPosCart(productId) {
+    function syncCartAndSummaryDom() {
+      const cartListEl = document.getElementById('pos-cart-items-list');
+      const cartCountEl = document.getElementById('pos-cart-count');
+      const totalCart = getPosCartTotal();
+      const cleanCashNum = Number(String(posCashReceived || '').replace(/\D/g, '') || 0);
+      const kembalianPreview = posPaymentMethod === 'Tunai' ? Math.max(0, cleanCashNum - totalCart) : 0;
+
+      if (cartCountEl) {
+        const totalQty = posCart.reduce((sum, it) => sum + Number(it.qty || 0), 0);
+        cartCountEl.textContent = `${totalQty} item`;
+      }
+
+      if (cartListEl) {
+        if (posCart.length === 0) {
+          cartListEl.innerHTML = `<div class="p-6 text-center text-slate-400 border border-dashed border-slate-200 rounded-xl">Scan barcode atau klik barang di katalog untuk menambahkan ke keranjang.</div>`;
+        } else {
+          cartListEl.innerHTML = posCart.map((item) => `
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-bold text-slate-900 truncate">${escapeHtml(item.nama)}</div>
+                <div class="text-[11px] text-slate-500">
+                  <span class="font-mono text-[10px] text-slate-400 mr-1">[${escapeHtml(item.barcode)}]</span>
+                  ${formatRupiah(item.hargaJual)} &times; ${item.qty} = <strong class="text-slate-800">${formatRupiah(item.hargaJual * item.qty)}</strong>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="updatePosCartQty('${item.productId}', -1)" class="w-7 h-7 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold cursor-pointer">-</button>
+                <span class="px-1.5 font-extrabold min-w-[20px] text-center">${item.qty}</span>
+                <button type="button" onclick="updatePosCartQty('${item.productId}', 1)" class="w-7 h-7 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold cursor-pointer">+</button>
+                <button type="button" onclick="removePosCartItem('${item.productId}')" title="Hapus item" class="w-7 h-7 rounded-lg bg-merah-50 border border-merah-200 text-merah-700 hover:bg-merah-100 font-bold cursor-pointer">&times;</button>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      const totalDisplayEl = document.getElementById('pos-total-display');
+      const nonTunaiDisplayEl = document.getElementById('pos-nontunai-display');
+      const kembalianDisplayEl = document.getElementById('pos-kembalian-display');
+      const cashInputEl = document.getElementById('pos-cash-received-input');
+
+      if (totalDisplayEl) totalDisplayEl.textContent = formatRupiah(totalCart);
+      if (nonTunaiDisplayEl) nonTunaiDisplayEl.textContent = formatRupiah(totalCart);
+      if (kembalianDisplayEl) kembalianDisplayEl.textContent = formatRupiah(kembalianPreview);
+      if (cashInputEl && cashInputEl.value !== posCashReceived) {
+        cashInputEl.value = posCashReceived;
+      }
+    }
+
+    function updateProductCatalogDom() {
+      const gridEl = document.getElementById('pos-product-grid');
+      const countEl = document.getElementById('pos-product-count');
+      if (!gridEl) return;
+      const list = getPosFilteredProducts();
+
+      if (countEl) {
+        countEl.textContent = `${list.length} barang`;
+      }
+
+      if (list.length === 0) {
+        gridEl.innerHTML = `<div class="col-span-full p-6 text-center text-slate-400 border border-dashed border-slate-200 rounded-xl">Barang tidak ditemukan untuk kata kunci "${escapeHtml(posProductSearchQuery)}".</div>`;
+        return;
+      }
+
+      gridEl.innerHTML = list.map((p) => {
+        const outOfStock = Number(p.stok || 0) <= 0;
+        const isLow = Number(p.stok || 0) <= Number(p.batasStokMinimum || 5);
+        return `
+          <button type="button" ${outOfStock ? 'disabled' : ''} onclick="addProductToPosCart('${p.id}')"
+            class="p-3 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 ${outOfStock ? 'bg-slate-50 border-slate-200 opacity-50 cursor-not-allowed' : 'bg-white border-slate-200 hover:border-merah-600 hover:shadow-2xs cursor-pointer'}">
+            <div>
+              <div class="font-extrabold text-slate-900 leading-snug">${escapeHtml(p.nama)}</div>
+              <div class="font-mono text-[10px] text-slate-500 mt-0.5">Barcode: ${escapeHtml(p.barcode)}</div>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="font-extrabold text-merah-700">${formatRupiah(p.hargaJual)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isLow ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">
+                Stok: ${Number(p.stok || 0)}
+              </span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function handlePosProductSearchInput(val) {
+      posProductSearchQuery = val;
+      updateProductCatalogDom();
+    }
+
+    function clearPosProductSearch() {
+      posProductSearchQuery = '';
+      const inputEl = document.getElementById('pos-product-search-input');
+      if (inputEl) {
+        inputEl.value = '';
+        inputEl.focus();
+      }
+      updateProductCatalogDom();
+    }
+
+    function handlePosMemberSearchInput(val) {
+      posMemberSearchQuery = val;
+      const selectEl = document.getElementById('pos-buyer-member-select');
+      if (!selectEl) return;
+      const members = getPosFilteredMembers();
+      selectEl.innerHTML = `
+        <option value="">-- Pilih Anggota (${members.length} ditemukan) --</option>
+        ${members.map((m) => `<option value="${m.id}" ${posSelectedBuyerId === m.id ? 'selected' : ''}>${escapeHtml(m.namaLengkap)} (${escapeHtml(m.nomorAnggota)})</option>`).join('')}
+      `;
+      if (members.length === 1 && !posSelectedBuyerId) {
+        posSelectedBuyerId = members[0].id;
+        selectEl.value = members[0].id;
+      }
+    }
+
+    function handleBarcodeScanSubmit(e) {
+      if (e) e.preventDefault();
+      const inputEl = document.getElementById('pos-barcode-input');
+      const rawCode = String(inputEl ? inputEl.value : posBarcodeInput).trim();
+      if (!rawCode) return;
+
+      const matched = (appState.products || []).find(
+        (p) => String(p.barcode || '').trim().toLowerCase() === rawCode.toLowerCase()
+      );
+
+      posBarcodeInput = '';
+      if (inputEl) {
+        inputEl.value = '';
+        inputEl.focus();
+      }
+
+      if (!matched) {
+        posLastScannedInfo = `Barcode "${rawCode}" tidak ditemukan di katalog.`;
+        const statusEl = document.getElementById('pos-barcode-feedback');
+        if (statusEl) {
+          statusEl.className = 'text-[11px] font-bold text-merah-700';
+          statusEl.textContent = posLastScannedInfo;
+        }
+        showToast(`Barcode "${rawCode}" tidak terdaftar.`, 'error');
+        return;
+      }
+
+      const added = addProductToPosCart(matched.id, { silentRender: true });
+      if (added) {
+        posLastScannedInfo = `Terpindai: ${matched.nama} (${formatRupiah(matched.hargaJual)})`;
+        const statusEl = document.getElementById('pos-barcode-feedback');
+        if (statusEl) {
+          statusEl.className = 'text-[11px] font-bold text-emerald-700';
+          statusEl.textContent = posLastScannedInfo;
+        }
+        syncCartAndSummaryDom();
+        showToast(`+1 ${matched.nama}`, 'success');
+      }
+    }
+
+    function addProductToPosCart(productId, opts = {}) {
       const prod = (appState.products || []).find((p) => p.id === productId);
-      if (!prod) return;
+      if (!prod) return false;
       if (Number(prod.stok || 0) <= 0) {
         showToast(`Stok "${prod.nama}" sedang kosong (0).`, 'error');
-        return;
+        return false;
       }
       const existing = posCart.find((item) => item.productId === prod.id);
       const currentQty = existing ? existing.qty : 0;
       if (currentQty + 1 > Number(prod.stok || 0)) {
         showToast(`Jumlah melebihi sisa stok "${prod.nama}" (${prod.stok} unit).`, 'warning');
-        return;
+        return false;
       }
       if (existing) {
         existing.qty += 1;
@@ -2404,7 +2600,11 @@
           qty: 1
         });
       }
-      renderApp();
+      if (!opts.silentRender) {
+        syncCartAndSummaryDom();
+        focusBarcodeScannerInput();
+      }
+      return true;
     }
 
     function updatePosCartQty(productId, delta) {
@@ -2420,13 +2620,49 @@
       } else {
         posCart[idx].qty = nextQty;
       }
-      renderApp();
+      syncCartAndSummaryDom();
+      focusBarcodeScannerInput();
+    }
+
+    function removePosCartItem(productId) {
+      posCart = posCart.filter((item) => item.productId !== productId);
+      syncCartAndSummaryDom();
+      focusBarcodeScannerInput();
     }
 
     function clearPosCart() {
       posCart = [];
       posCashReceived = '';
-      renderApp();
+      posLastScannedInfo = '';
+      const statusEl = document.getElementById('pos-barcode-feedback');
+      if (statusEl) statusEl.textContent = '';
+      syncCartAndSummaryDom();
+      focusBarcodeScannerInput();
+    }
+
+    function handleCashInputFormatted(val) {
+      posCashReceived = formatThousandsDots(val);
+      syncCartAndSummaryDom();
+    }
+
+    function numpadPressKey(key) {
+      const rawDigits = String(posCashReceived || '').replace(/\D/g, '');
+      if (key === 'CLEAR') {
+        posCashReceived = '';
+      } else if (key === 'BACKSPACE') {
+        posCashReceived = formatThousandsDots(rawDigits.slice(0, -1));
+      } else if (key === 'PAS') {
+        const total = getPosCartTotal();
+        posCashReceived = total > 0 ? formatThousandsDots(String(total)) : '';
+      } else if (String(key).startsWith('ADD:')) {
+        const addVal = Number(String(key).split(':')[1] || 0);
+        const nextTotal = Number(rawDigits || 0) + addVal;
+        posCashReceived = nextTotal > 0 ? formatThousandsDots(String(nextTotal)) : '';
+      } else {
+        const nextDigits = (rawDigits + String(key)).slice(0, 12);
+        posCashReceived = formatThousandsDots(nextDigits);
+      }
+      syncCartAndSummaryDom();
     }
 
     function processPosCheckout(e) {
@@ -2439,6 +2675,7 @@
       }
       if (posCart.length === 0) {
         showToast('Keranjang belanja masih kosong.', 'error');
+        focusBarcodeScannerInput();
         return;
       }
 
@@ -2461,7 +2698,7 @@
         buyerLabel = `${buyerMember.namaLengkap} (${buyerMember.nomorAnggota})`;
       }
 
-      const totalBelanja = posCart.reduce((sum, item) => sum + Number(item.hargaJual || 0) * Number(item.qty || 0), 0);
+      const totalBelanja = getPosCartTotal();
       const totalHpp = posCart.reduce((sum, item) => sum + Number(item.hpp || 0) * Number(item.qty || 0), 0);
       const labaKotor = Math.max(0, totalBelanja - totalHpp);
 
@@ -2529,10 +2766,12 @@
       lastReceiptData = trxRecord;
       posCart = [];
       posCashReceived = '';
+      posLastScannedInfo = `Transaksi ${trxId} selesai (${formatRupiah(totalBelanja)})`;
 
       saveAppState();
       showToast(`Transaksi ${trxId} (${formatRupiah(totalBelanja)}) berhasil dicatat!`, 'success');
       renderApp();
+      focusBarcodeScannerInput();
     }
 
     function printPosReceipt(trxId) {
@@ -2575,84 +2814,183 @@
       win.document.close();
     }
 
+    function renderKasirNumpad() {
+      const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '00', '0', '000'];
+      const quickCash = [10000, 20000, 50000, 100000];
+      return `
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-[11px] text-slate-700">Keypad Kasir (Pemisah Titik Ribuan)</span>
+            <button type="button" onclick="numpadPressKey('PAS')" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] cursor-pointer">
+              Uang Pas
+            </button>
+          </div>
+
+          <div class="grid grid-cols-4 gap-1.5">
+            ${quickCash.map((nom) => `
+              <button type="button" onclick="numpadPressKey('ADD:${nom}')" class="py-1.5 rounded-lg bg-white border border-slate-300 hover:border-merah-600 font-extrabold text-[10px] text-slate-800 cursor-pointer">
+                +${formatThousandsDots(nom)}
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            ${keys.map((k) => `
+              <button type="button" onclick="numpadPressKey('${k}')" class="py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 active:scale-[0.98] font-extrabold text-sm font-mono text-slate-900 cursor-pointer">
+                ${k}
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" onclick="numpadPressKey('BACKSPACE')" class="py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs cursor-pointer">
+              &larr; Hapus 1 Digit
+            </button>
+            <button type="button" onclick="numpadPressKey('CLEAR')" class="py-2 rounded-xl bg-merah-100 hover:bg-merah-200 text-merah-900 font-extrabold text-xs cursor-pointer">
+              Bersihkan (C)
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
     function renderKasirPosSection() {
       const activeShift = getActiveKasirSession();
-      const totalCart = posCart.reduce((sum, item) => sum + Number(item.hargaJual || 0) * Number(item.qty || 0), 0);
+      const totalCart = getPosCartTotal();
+      const totalQty = posCart.reduce((sum, it) => sum + Number(it.qty || 0), 0);
       const cleanCashNum = Number(String(posCashReceived || '').replace(/\D/g, '') || 0);
       const kembalianPreview = posPaymentMethod === 'Tunai' ? Math.max(0, cleanCashNum - totalCart) : 0;
+      const filteredProducts = getPosFilteredProducts();
 
       return `
         <div class="space-y-4 text-xs">
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="font-extrabold text-sm text-slate-900">Terminal Kasir (POS) &amp; Manajemen Shift</div>
-              ${activeShift
-                ? `<div class="text-emerald-700 font-bold mt-0.5">Shift Aktif: ${escapeHtml(activeShift.shift)} &bull; Kasir: ${escapeHtml(activeShift.namaKasir)} &bull; Modal Awal: ${formatRupiah(activeShift.modalAwal)}</div>`
-                : `<div class="text-merah-700 font-bold mt-0.5">Belum ada shift kasir aktif. Buka shift terlebih dahulu sebelum transaksi.</div>`}
+          <!-- Bar Shift & Barcode Scanner -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="font-extrabold text-sm text-slate-900">Terminal Kasir (POS), Barcode Scanner &amp; Manajemen Shift</div>
+                ${activeShift
+                  ? `<div class="text-emerald-700 font-bold mt-0.5">Shift Aktif: ${escapeHtml(activeShift.shift)} &bull; Kasir: ${escapeHtml(activeShift.namaKasir)} &bull; Modal Awal: ${formatRupiah(activeShift.modalAwal)}</div>`
+                  : `<div class="text-merah-700 font-bold mt-0.5">Belum ada shift kasir aktif. Buka shift terlebih dahulu sebelum transaksi.</div>`}
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${!activeShift ? `
+                  <button type="button" onclick="openStartKasirShiftModal()" class="px-4 py-2 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-bold cursor-pointer">
+                    Buka Shift Kasir
+                  </button>
+                ` : `
+                  <button type="button" onclick="attemptSwitchShiftWarning()" class="px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 font-bold cursor-pointer">
+                    Ganti Shift
+                  </button>
+                  <button type="button" onclick="openTutupShiftModal('${activeShift.id}')" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer">
+                    Tutup Shift
+                  </button>
+                `}
+              </div>
             </div>
-            <div class="flex flex-wrap gap-2">
-              ${!activeShift ? `
-                <button type="button" onclick="openStartKasirShiftModal()" class="px-4 py-2 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-bold cursor-pointer">
-                  Buka Shift Kasir
-                </button>
-              ` : `
-                <button type="button" onclick="attemptSwitchShiftWarning()" class="px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 font-bold cursor-pointer">
-                  Ganti Shift
-                </button>
-                <button type="button" onclick="openTutupShiftModal('${activeShift.id}')" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer">
-                  Tutup Shift
-                </button>
-              `}
-            </div>
+
+            <form onsubmit="handleBarcodeScanSubmit(event)" class="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-slate-100">
+              <div class="flex-1 flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 border-merah-600/70 bg-merah-50/30 focus-within:border-merah-700 focus-within:bg-white">
+                <i data-lucide="scan-barcode" class="w-4 h-4 text-merah-700 shrink-0"></i>
+                <input
+                  type="text"
+                  id="pos-barcode-input"
+                  value="${escapeHtml(posBarcodeInput)}"
+                  oninput="posBarcodeInput = this.value;"
+                  placeholder="Arahkan alat scan barcode atau ketik kode barcode lalu tekan Enter..."
+                  autocomplete="off"
+                  class="w-full bg-transparent font-mono font-bold text-slate-900 focus:outline-none"
+                />
+              </div>
+              <button type="submit" class="px-4 py-2.5 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-extrabold cursor-pointer shrink-0">
+                Tambah Barcode
+              </button>
+              <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-[11px] cursor-pointer shrink-0">
+                <input type="checkbox" ${posAutoFocusBarcode ? 'checked' : ''} onchange="posAutoFocusBarcode = this.checked; if(this.checked) focusBarcodeScannerInput();" class="rounded" />
+                Auto-Fokus Scan
+              </label>
+            </form>
+            <div id="pos-barcode-feedback" class="text-[11px] font-bold text-slate-500 min-h-[16px]">${escapeHtml(posLastScannedInfo)}</div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
-              <div class="font-extrabold text-slate-900 text-sm">Katalog Barang Gerai</div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                ${(appState.products || []).map((p) => {
-                  const outOfStock = Number(p.stok || 0) <= 0;
-                  return `
-                    <button type="button" ${outOfStock ? 'disabled' : ''} onclick="addProductToPosCart('${p.id}')"
-                      class="p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 ${outOfStock ? 'bg-slate-50 border-slate-200 opacity-50 cursor-not-allowed' : 'bg-white border-slate-200 hover:border-merah-600 cursor-pointer'}">
-                      <div>
-                        <div class="font-extrabold text-slate-900">${escapeHtml(p.nama)}</div>
-                        <div class="font-mono text-[10px] text-slate-500">Barcode: ${escapeHtml(p.barcode)}</div>
-                      </div>
-                      <div class="flex items-center justify-between pt-1">
-                        <span class="font-extrabold text-merah-700">${formatRupiah(p.hargaJual)}</span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${Number(p.stok || 0) <= Number(p.batasStokMinimum || 5) ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">
-                          Stok: ${Number(p.stok || 0)}
-                        </span>
-                      </div>
-                    </button>
-                  `;
-                }).join('')}
+            <!-- Katalog & Pencarian Cepat -->
+            <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-extrabold text-slate-900 text-sm">Katalog Barang Gerai</div>
+                <span id="pos-product-count" class="text-[11px] text-slate-500">${filteredProducts.length} barang</span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <input
+                  type="text"
+                  id="pos-product-search-input"
+                  value="${escapeHtml(posProductSearchQuery)}"
+                  oninput="handlePosProductSearchInput(this.value)"
+                  placeholder="Cari nama barang atau barcode..."
+                  class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 focus:border-slate-900 focus:outline-none"
+                />
+                <button type="button" onclick="clearPosProductSearch()" class="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 font-bold cursor-pointer">
+                  Reset
+                </button>
+              </div>
+
+              <div id="pos-product-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[540px] overflow-y-auto pr-0.5">
+                ${filteredProducts.length === 0
+                  ? `<div class="col-span-full p-6 text-center text-slate-400 border border-dashed border-slate-200 rounded-xl">Barang tidak ditemukan.</div>`
+                  : filteredProducts.map((p) => {
+                    const outOfStock = Number(p.stok || 0) <= 0;
+                    const isLow = Number(p.stok || 0) <= Number(p.batasStokMinimum || 5);
+                    return `
+                      <button type="button" ${outOfStock ? 'disabled' : ''} onclick="addProductToPosCart('${p.id}')"
+                        class="p-3 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 ${outOfStock ? 'bg-slate-50 border-slate-200 opacity-50 cursor-not-allowed' : 'bg-white border-slate-200 hover:border-merah-600 cursor-pointer'}">
+                        <div>
+                          <div class="font-extrabold text-slate-900 leading-snug">${escapeHtml(p.nama)}</div>
+                          <div class="font-mono text-[10px] text-slate-500 mt-0.5">Barcode: ${escapeHtml(p.barcode)}</div>
+                        </div>
+                        <div class="flex items-center justify-between pt-1">
+                          <span class="font-extrabold text-merah-700">${formatRupiah(p.hargaJual)}</span>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isLow ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">
+                            Stok: ${Number(p.stok || 0)}
+                          </span>
+                        </div>
+                      </button>
+                    `;
+                  }).join('')}
               </div>
             </div>
 
-            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-4">
+            <!-- Keranjang, Pembayaran & Keypad Kasir -->
+            <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-4">
               <div class="flex items-center justify-between">
-                <div class="font-extrabold text-slate-900 text-sm">Keranjang Transaksi (${posCart.length})</div>
-                ${posCart.length > 0 ? `<button type="button" onclick="clearPosCart()" class="text-[11px] text-merah-700 font-bold underline cursor-pointer">Kosongkan</button>` : ''}
+                <div class="font-extrabold text-slate-900 text-sm">
+                  Keranjang Transaksi (<span id="pos-cart-count">${totalQty} item</span>)
+                </div>
+                <button type="button" onclick="clearPosCart()" class="text-[11px] text-merah-700 font-bold underline cursor-pointer">
+                  Kosongkan Keranjang
+                </button>
               </div>
 
-              <div class="space-y-2 max-h-56 overflow-y-auto">
-                ${posCart.length === 0 ? `
-                  <div class="p-6 text-center text-slate-400 border border-dashed border-slate-200 rounded-xl">Klik barang di katalog untuk menambahkan ke keranjang.</div>
-                ` : posCart.map((item) => `
-                  <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                      <div class="font-bold text-slate-900 truncate">${escapeHtml(item.nama)}</div>
-                      <div class="text-[11px] text-slate-500">${formatRupiah(item.hargaJual)} x ${item.qty} = <strong>${formatRupiah(item.hargaJual * item.qty)}</strong></div>
+              <div id="pos-cart-items-list" class="space-y-2 max-h-52 overflow-y-auto pr-0.5">
+                ${posCart.length === 0
+                  ? `<div class="p-6 text-center text-slate-400 border border-dashed border-slate-200 rounded-xl">Scan barcode atau klik barang di katalog untuk menambahkan ke keranjang.</div>`
+                  : posCart.map((item) => `
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="font-bold text-slate-900 truncate">${escapeHtml(item.nama)}</div>
+                        <div class="text-[11px] text-slate-500">
+                          <span class="font-mono text-[10px] text-slate-400 mr-1">[${escapeHtml(item.barcode)}]</span>
+                          ${formatRupiah(item.hargaJual)} &times; ${item.qty} = <strong class="text-slate-800">${formatRupiah(item.hargaJual * item.qty)}</strong>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="updatePosCartQty('${item.productId}', -1)" class="w-7 h-7 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold cursor-pointer">-</button>
+                        <span class="px-1.5 font-extrabold min-w-[20px] text-center">${item.qty}</span>
+                        <button type="button" onclick="updatePosCartQty('${item.productId}', 1)" class="w-7 h-7 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold cursor-pointer">+</button>
+                        <button type="button" onclick="removePosCartItem('${item.productId}')" title="Hapus item" class="w-7 h-7 rounded-lg bg-merah-50 border border-merah-200 text-merah-700 hover:bg-merah-100 font-bold cursor-pointer">&times;</button>
+                      </div>
                     </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                      <button type="button" onclick="updatePosCartQty('${item.productId}', -1)" class="w-7 h-7 rounded-lg bg-white border border-slate-300 font-bold cursor-pointer">-</button>
-                      <span class="px-2 font-extrabold">${item.qty}</span>
-                      <button type="button" onclick="updatePosCartQty('${item.productId}', 1)" class="w-7 h-7 rounded-lg bg-white border border-slate-300 font-bold cursor-pointer">+</button>
-                    </div>
-                  </div>
-                `).join('')}
+                  `).join('')}
               </div>
 
               <form onsubmit="processPosCheckout(event)" class="space-y-3 pt-2 border-t border-slate-100">
@@ -2666,38 +3004,68 @@
 
                 ${posBuyerMode === 'ANGGOTA' ? `
                   <div class="space-y-1.5">
-                    <input type="text" value="${escapeHtml(posMemberSearchQuery)}" oninput="posMemberSearchQuery = this.value; renderApp();" placeholder="Cari nama/NIK/no. anggota..." class="w-full px-3 py-2 rounded-xl border border-slate-300" />
-                    <select onchange="posSelectedBuyerId = this.value;" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+                    <input
+                      type="text"
+                      value="${escapeHtml(posMemberSearchQuery)}"
+                      oninput="handlePosMemberSearchInput(this.value)"
+                      placeholder="Ketik nama, NIK, atau no. anggota..."
+                      class="w-full px-3 py-2 rounded-xl border border-slate-300"
+                    />
+                    <select id="pos-buyer-member-select" onchange="posSelectedBuyerId = this.value;" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
                       <option value="">-- Pilih Anggota --</option>
                       ${getPosFilteredMembers().map((m) => `<option value="${m.id}" ${posSelectedBuyerId === m.id ? 'selected' : ''}>${escapeHtml(m.namaLengkap)} (${escapeHtml(m.nomorAnggota)})</option>`).join('')}
                     </select>
                   </div>
                 ` : ''}
 
-                <div class="grid grid-cols-2 gap-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
                   <div>
                     <label class="block font-bold mb-1">Metode Bayar</label>
-                    <select onchange="posPaymentMethod = this.value; renderApp();" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+                    <select onchange="posPaymentMethod = this.value; renderApp();" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white font-bold">
                       <option value="Tunai" ${posPaymentMethod === 'Tunai' ? 'selected' : ''}>Tunai</option>
                       <option value="QRIS / Transfer" ${posPaymentMethod !== 'Tunai' ? 'selected' : ''}>QRIS / Transfer</option>
                     </select>
                   </div>
+
                   ${posPaymentMethod === 'Tunai' ? `
                     <div>
-                      <label class="block font-bold mb-1">Uang Diterima (Rp)</label>
-                      <input type="text" value="${escapeHtml(posCashReceived)}" oninput="posCashReceived = formatThousandsDots(this.value); renderApp();" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+                      <div class="flex items-center justify-between mb-1">
+                        <label class="font-bold">Uang Diterima Pelanggan (Rp)</label>
+                        <button type="button" onclick="showCashNumpad = !showCashNumpad; renderApp();" class="text-[10px] font-bold text-slate-600 underline cursor-pointer">
+                          ${showCashNumpad ? 'Sembunyikan Keypad' : 'Tampilkan Keypad'}
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        id="pos-cash-received-input"
+                        inputmode="numeric"
+                        value="${escapeHtml(posCashReceived)}"
+                        oninput="handleCashInputFormatted(this.value)"
+                        placeholder="0"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-extrabold font-mono text-sm text-slate-900"
+                      />
                     </div>
                   ` : `
                     <div>
                       <label class="block font-bold mb-1">Nominal Non-Tunai</label>
-                      <div class="px-3 py-2 rounded-xl bg-slate-100 font-extrabold text-slate-800">${formatRupiah(totalCart)}</div>
+                      <div id="pos-nontunai-display" class="px-3.5 py-2.5 rounded-xl bg-slate-100 font-extrabold text-slate-800">${formatRupiah(totalCart)}</div>
                     </div>
                   `}
                 </div>
 
-                <div class="p-3 rounded-2xl bg-slate-900 text-white space-y-1">
-                  <div class="flex justify-between text-sm font-extrabold"><span>Total Tagihan</span><span>${formatRupiah(totalCart)}</span></div>
-                  ${posPaymentMethod === 'Tunai' ? `<div class="flex justify-between text-[11px] text-emerald-300"><span>Kembalian</span><span>${formatRupiah(kembalianPreview)}</span></div>` : ''}
+                ${posPaymentMethod === 'Tunai' && showCashNumpad ? renderKasirNumpad() : ''}
+
+                <div class="p-3.5 rounded-2xl bg-slate-900 text-white space-y-1">
+                  <div class="flex justify-between text-sm font-extrabold">
+                    <span>Total Tagihan</span>
+                    <span id="pos-total-display">${formatRupiah(totalCart)}</span>
+                  </div>
+                  ${posPaymentMethod === 'Tunai' ? `
+                    <div class="flex justify-between text-xs text-emerald-300 font-bold">
+                      <span>Kembalian</span>
+                      <span id="pos-kembalian-display">${formatRupiah(kembalianPreview)}</span>
+                    </div>
+                  ` : ''}
                 </div>
 
                 <button type="submit" class="w-full py-3 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-extrabold text-sm cursor-pointer">
