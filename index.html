@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Koperasi Merah Putih — Sistem Informasi &amp; Kasir PWA</title>
+  <title>Koperasi Merah Putih Padalarang — Sistem Informasi &amp; Kasir PWA</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -42,7 +42,7 @@
           KMP
         </div>
         <div>
-          <div class="font-extrabold text-sm sm:text-base text-slate-900 leading-tight">Koperasi Merah Putih</div>
+          <div class="font-extrabold text-sm sm:text-base text-slate-900 leading-tight">Koperasi Merah Putih Padalarang</div>
           <div class="text-[11px] text-slate-500">Sistem Informasi, Kasir POS &amp; SHU Terpadu</div>
         </div>
       </div>
@@ -74,21 +74,9 @@
     const REG_DRAFT_KEY = 'kmp_registration_draft_v1';
     const SAVE_POINTS_KEY = 'kmp_code_data_savepoints_v1';
 
-    const SINGLE_PENGURUS_ACCOUNT = {
-      username: 'KopdesPadalara',
-      password: 'P455word!',
-      role: 'pengurus',
-      nama: 'Pengurus Utama Koperasi Merah Putih'
-    };
-
-    const SINGLE_MANAJER_ACCOUNT = {
-      username: 'ManajerKopdes',
-      password: 'TulakPanto2',
-      role: 'manajer',
-      nama: 'Manajer Gerai Koperasi Merah Putih'
-    };
-
-    const KASIR_VALID_PIN = '276492';
+    function getCurrentActorName(fallback = 'Pengurus') {
+      return authSession?.username || authSession?.nama || fallback;
+    }
 
     /**
      * Generator SVG Data URL ringan untuk dummy KTP & Bukti Transfer
@@ -285,7 +273,7 @@
           lastBackupAt: null,
           tahunBukuAktif: 2026,
           tanggalTutupBuku: '2026-12-31',
-          rekeningKoperasi: 'Bank BRI 0134-01-004829-53-9 a.n. Koperasi Merah Putih'
+          rekeningKoperasi: 'Bank BRI 0134-01-004829-53-9 a.n. Koperasi Merah Putih Padalarang'
         },
         shuDisbursements: {},
         tutupBukuArchives: [],
@@ -321,7 +309,7 @@
             buktiTransferUrl: buildSampleDocumentSvgDataUrl('BUKTI TRANSFER SIMPANAN POKOK', [
               'Status   : TRANSAKSI BERHASIL',
               'Tanggal  : 25 Nov 2026 09:35 WIB',
-              'Tujuan   : BRI Koperasi Merah Putih',
+              'Tujuan   : BRI Koperasi Merah Putih Padalarang',
               'Nominal  : Rp 100.000',
               'Ref No.  : TRF-20261125-88412'
             ]),
@@ -565,9 +553,9 @@
         if (!parsed.fraudReviewStatuses) parsed.fraudReviewStatuses = {};
         if (!parsed.fraudManualFlags) parsed.fraudManualFlags = [];
         if (!parsed.treasuryAudits) parsed.treasuryAudits = [];
-        if (!parsed.meta) parsed.meta = { lastSavedAt: new Date().toISOString(), lastBackupAt: null, tahunBukuAktif: 2026, tanggalTutupBuku: '2026-12-31', rekeningKoperasi: 'Bank BRI 0134-01-004829-53-9 a.n. Koperasi Merah Putih' };
+        if (!parsed.meta) parsed.meta = { lastSavedAt: new Date().toISOString(), lastBackupAt: null, tahunBukuAktif: 2026, tanggalTutupBuku: '2026-12-31', rekeningKoperasi: 'Bank BRI 0134-01-004829-53-9 a.n. Koperasi Merah Putih Padalarang' };
         if (!parsed.meta.tanggalTutupBuku) parsed.meta.tanggalTutupBuku = `${parsed.meta.tahunBukuAktif || 2026}-12-31`;
-        if (!parsed.meta.rekeningKoperasi) parsed.meta.rekeningKoperasi = 'Bank BRI 0134-01-004829-53-9 a.n. Koperasi Merah Putih';
+        if (!parsed.meta.rekeningKoperasi) parsed.meta.rekeningKoperasi = 'Bank BRI 0134-01-004829-53-9 a.n. Koperasi Merah Putih Padalarang';
         return parsed;
       } catch (e) {
         return createInitialData();
@@ -940,18 +928,38 @@
       renderApp();
     }
 
-    function handleKasirLogin(e) {
+    async function verifyStaffViaServer(role, username, secret) {
+      if (!supabaseClient) {
+        showToast('Koneksi server Supabase belum aktif.', 'error');
+        return null;
+      }
+      const { data, error } = await supabaseClient.rpc('verify_staff_login', {
+        p_role: role,
+        p_username: username,
+        p_secret: secret
+      });
+      if (error) {
+        showToast(`Gagal verifikasi server: ${error.message}`, 'error');
+        return null;
+      }
+      if (!data || !data.ok) {
+        showToast(data?.message || 'Kredensial tidak valid.', 'error');
+        return null;
+      }
+      return data;
+    }
+
+    async function handleKasirLogin(e) {
       e.preventDefault();
       const pin = document.getElementById('login-kasir-pin').value.trim();
       const namaKasir = document.getElementById('login-kasir-name').value.trim() || 'Kasir Bertugas';
-      if (pin !== KASIR_VALID_PIN) {
-        showToast('PIN Kasir tidak valid.', 'error');
-        return;
-      }
+      const res = await verifyStaffViaServer('kasir', 'KasirPOS', pin);
+      if (!res) return;
+
       authSession = {
         role: 'kasir',
         nama: namaKasir,
-        username: 'KasirPOS'
+        username: res.username || 'KasirPOS'
       };
       saveAuthSession();
       showToast(`Login Kasir berhasil (${namaKasir}).`, 'success');
@@ -961,40 +969,80 @@
       }
     }
 
-    function handleManajerLogin(e) {
+    async function handleManajerLogin(e) {
       e.preventDefault();
       const user = document.getElementById('login-manajer-user').value.trim();
       const pass = document.getElementById('login-manajer-pass').value;
-      if (user !== SINGLE_MANAJER_ACCOUNT.username || pass !== SINGLE_MANAJER_ACCOUNT.password) {
-        showToast('Username atau Kata Sandi Akun Manajer salah.', 'error');
-        return;
-      }
+      const res = await verifyStaffViaServer('manajer', user, pass);
+      if (!res) return;
+
       authSession = {
         role: 'manajer',
-        username: SINGLE_MANAJER_ACCOUNT.username,
-        nama: SINGLE_MANAJER_ACCOUNT.nama
+        username: res.username,
+        nama: res.nama
       };
       saveAuthSession();
       showToast('Login Manajer Gerai berhasil.', 'success');
       renderApp();
     }
 
-    function handlePengurusLogin(e) {
+    async function handlePengurusLogin(e) {
       e.preventDefault();
       const user = document.getElementById('login-pengurus-user').value.trim();
       const pass = document.getElementById('login-pengurus-pass').value;
-      if (user !== SINGLE_PENGURUS_ACCOUNT.username || pass !== SINGLE_PENGURUS_ACCOUNT.password) {
-        showToast('Username atau Kata Sandi Akun Pengurus salah.', 'error');
-        return;
-      }
+      const res = await verifyStaffViaServer('pengurus', user, pass);
+      if (!res) return;
+
       authSession = {
         role: 'pengurus',
-        username: SINGLE_PENGURUS_ACCOUNT.username,
-        nama: SINGLE_PENGURUS_ACCOUNT.nama
+        username: res.username,
+        nama: res.nama
       };
       saveAuthSession();
       showToast('Login Pengurus Koperasi berhasil.', 'success');
       renderApp();
+    }
+
+    async function handleUpdateStaffSecret(e) {
+      e.preventDefault();
+      const targetRole = document.getElementById('staff-sec-role').value;
+      const newUsername = document.getElementById('staff-sec-username').value.trim();
+      const currentSecret = document.getElementById('staff-sec-current').value;
+      const newSecret = document.getElementById('staff-sec-new').value;
+
+      if (!supabaseClient) {
+        showToast('Koneksi Supabase belum aktif.', 'error');
+        return;
+      }
+      if (!newSecret || newSecret.length < 4) {
+        showToast('Kata sandi / PIN baru minimal 4 karakter.', 'error');
+        return;
+      }
+
+      const { data, error } = await supabaseClient.rpc('update_staff_credential', {
+        p_pengurus_username: authSession?.username || '',
+        p_pengurus_secret: currentSecret,
+        p_target_role: targetRole,
+        p_new_username: newUsername,
+        p_new_secret: newSecret
+      });
+
+      if (error) {
+        showToast(`Gagal memperbarui kredensial: ${error.message}`, 'error');
+        return;
+      }
+      if (!data || !data.ok) {
+        showToast(data?.message || 'Gagal memperbarui kredensial.', 'error');
+        return;
+      }
+
+      if (targetRole === 'pengurus' && newUsername && authSession?.role === 'pengurus') {
+        authSession.username = newUsername;
+        saveAuthSession();
+      }
+      document.getElementById('staff-sec-current').value = '';
+      document.getElementById('staff-sec-new').value = '';
+      showToast(`Kredensial peran ${targetRole.toUpperCase()} berhasil diperbarui di server!`, 'success');
     }
 
     function handleSelfRegistrationSubmit(e) {
@@ -1158,7 +1206,7 @@
             <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-merah-700 to-merah-900 text-white flex items-center justify-center font-extrabold text-base mx-auto shadow-sm">
               KMP
             </div>
-            <h1 class="text-lg font-extrabold text-slate-900 pt-1">Masuk ke Koperasi Merah Putih</h1>
+            <h1 class="text-lg font-extrabold text-slate-900 pt-1">Masuk ke Koperasi Merah Putih Padalarang</h1>
             <p class="text-slate-500">Pilih peran akses Anda untuk melanjutkan</p>
           </div>
 
@@ -1591,7 +1639,7 @@
         kategori,
         keterangan,
         nominal,
-        petugas: SINGLE_PENGURUS_ACCOUNT.username
+        petugas: getCurrentActorName('Pengurus')
       });
 
       const rtAfter = calculateRealtimeOmzetAndShuMetrics();
@@ -1964,7 +2012,7 @@
       if (!Array.isArray(m.passwordResetHistory)) m.passwordResetHistory = [];
       m.passwordResetHistory.unshift({
         waktu: nowStr,
-        petugas: SINGLE_PENGURUS_ACCOUNT.username
+        petugas: getCurrentActorName('Pengurus')
       });
 
       revealedPasswords[m.id] = true;
@@ -1976,7 +2024,7 @@
 
     function buildMemberAccountShareText(m) {
       return [
-        `*INFORMASI AKUN PORTAL ANGGOTA KOPERASI MERAH PUTIH*`,
+        `*INFORMASI AKUN PORTAL ANGGOTA KOPERASI MERAH PUTIH PADALARANG*`,
         `Nama Anggota : ${m.namaLengkap}`,
         `Nomor Anggota: ${m.nomorAnggota}`,
         `NIK          : ${m.nik}`,
@@ -2182,7 +2230,7 @@
         if (!Array.isArray(m.passwordResetHistory)) m.passwordResetHistory = [];
         m.passwordResetHistory.unshift({
           waktu: new Date().toLocaleString('sv-SE').slice(0, 16).replace('T', ' '),
-          petugas: SINGLE_PENGURUS_ACCOUNT.username
+          petugas: getCurrentActorName('Pengurus')
         });
       }
 
@@ -2325,7 +2373,7 @@
             nominal: Number(reg.simpananPokokNominal || 100000),
             metode: reg.metodePembayaran || 'Tunai',
             catatan: 'Simpanan Pokok Pendaftaran Baru',
-            petugas: SINGLE_PENGURUS_ACCOUNT.username
+            petugas: getCurrentActorName('Pengurus')
           }
         ],
         loans: []
@@ -2535,8 +2583,36 @@
       }
     }
 
+    let posBarcodeAutoTimer = null;
+
+    function handleBarcodeAutoInput(val) {
+      posBarcodeInput = val;
+      clearTimeout(posBarcodeAutoTimer);
+      const rawCode = String(val || '').trim();
+      if (!rawCode) return;
+
+      // 1. Jika kode persis cocok dengan salah satu barcode produk di katalog, langsung input otomatis tanpa tunggu klik
+      const exactMatch = (appState.products || []).find(
+        (p) => String(p.barcode || '').trim().toLowerCase() === rawCode.toLowerCase()
+      );
+      if (exactMatch) {
+        handleBarcodeScanSubmit();
+        return;
+      }
+
+      // 2. Fallback untuk scanner USB/Bluetooth yang mengetik cepat tanpa mengirim tombol Enter
+      posBarcodeAutoTimer = setTimeout(() => {
+        const latestEl = document.getElementById('pos-barcode-input');
+        const latestCode = String(latestEl ? latestEl.value : posBarcodeInput).trim();
+        if (latestCode.length >= 4) {
+          handleBarcodeScanSubmit();
+        }
+      }, 220);
+    }
+
     function handleBarcodeScanSubmit(e) {
       if (e) e.preventDefault();
+      clearTimeout(posBarcodeAutoTimer);
       const inputEl = document.getElementById('pos-barcode-input');
       const rawCode = String(inputEl ? inputEl.value : posBarcodeInput).trim();
       if (!rawCode) return;
@@ -2744,6 +2820,8 @@
         activeShift.omsetNonTunaiSistem = Number(activeShift.omsetNonTunaiSistem || 0) + totalBelanja;
       }
 
+      const memberSnapshot = buyerMember ? buildMemberReceiptSummary(buyerMember.id) : null;
+
       const trxRecord = {
         id: trxId,
         tanggal: nowStr,
@@ -2759,7 +2837,14 @@
         metodePembayaran: posPaymentMethod,
         bayarNominal,
         kembalian,
-        status: 'Selesai'
+        status: 'Selesai',
+        tahunBuku: Number(appState.meta?.tahunBukuAktif || 2026),
+        memberTotalBelanjaPeriodeIni: memberSnapshot ? memberSnapshot.totalBelanjaPeriodeIni : null,
+        memberTotalBelanjaSelamaAnggota: memberSnapshot ? memberSnapshot.totalBelanjaSelamaAnggota : null,
+        memberTotalSimpanan: memberSnapshot ? memberSnapshot.totalSimpanan : null,
+        memberEstimasiShu: memberSnapshot ? memberSnapshot.estimasiShu : null,
+        memberJasaModal: memberSnapshot ? memberSnapshot.jasaModal : null,
+        memberJasaUsaha: memberSnapshot ? memberSnapshot.jasaUsaha : null
       };
 
       appState.transactions.unshift(trxRecord);
@@ -2769,9 +2854,89 @@
       posLastScannedInfo = `Transaksi ${trxId} selesai (${formatRupiah(totalBelanja)})`;
 
       saveAppState();
-      showToast(`Transaksi ${trxId} (${formatRupiah(totalBelanja)}) berhasil dicatat!`, 'success');
       renderApp();
+
+      if (trxRecord.tipePembeli === 'ANGGOTA' && trxRecord.memberId) {
+        showToast(`Transaksi ${trxId} selesai! Membuka WhatsApp otomatis untuk kirim struk anggota...`, 'success');
+        sendMemberReceiptWhatsApp(trxRecord.id);
+      } else {
+        showToast(`Transaksi ${trxId} selesai! Mencetak struk pembayaran otomatis...`, 'success');
+        printPosReceipt(trxRecord.id);
+      }
       focusBarcodeScannerInput();
+    }
+
+    function buildMemberReceiptSummary(memberId, trxSnapshot = null) {
+      const m = (appState.members || []).find((x) => x.id === memberId);
+      if (!m) return null;
+      const totalSimpanan = Number(m.saldoPokok || 0) + Number(m.saldoWajib || 0) + Number(m.saldoSukarela || 0);
+      const est = calculateMemberEstimatedShu(m);
+      return {
+        member: m,
+        totalBelanjaPeriodeIni: Number(trxSnapshot?.memberTotalBelanjaPeriodeIni ?? m.belanjaPeriodeShuIni ?? 0),
+        totalBelanjaSelamaAnggota: Number(trxSnapshot?.memberTotalBelanjaSelamaAnggota ?? m.totalBelanjaSejakAwal ?? 0),
+        totalSimpanan: Number(trxSnapshot?.memberTotalSimpanan ?? totalSimpanan),
+        estimasiShu: Number(trxSnapshot?.memberEstimasiShu ?? est.totalShu ?? 0),
+        jasaModal: Number(trxSnapshot?.memberJasaModal ?? est.jasaModal ?? 0),
+        jasaUsaha: Number(trxSnapshot?.memberJasaUsaha ?? est.jasaUsaha ?? 0),
+        tahunBuku: Number(trxSnapshot?.tahunBuku ?? appState.meta?.tahunBukuAktif ?? 2026)
+      };
+    }
+
+    function buildMemberWhatsAppReceiptText(trx) {
+      const info = buildMemberReceiptSummary(trx.memberId, trx);
+      const itemLines = (trx.items || []).map(
+        (it) => `• ${it.nama} (${it.qty} x ${formatRupiah(it.hargaJual)}) = ${formatRupiah(it.qty * it.hargaJual)}`
+      ).join('\n');
+
+      const lines = [
+        `*STRUK BELANJA KOPERASI MERAH PUTIH PADALARANG*`,
+        `No. Struk : ${trx.id}`,
+        `Tanggal   : ${trx.tanggal}`,
+        `Kasir     : ${trx.kasir}`,
+        `Anggota   : ${trx.pembeli}`,
+        `--------------------------------`,
+        itemLines,
+        `--------------------------------`,
+        `*Total Belanja : ${formatRupiah(trx.totalBelanja)}*`,
+        `Metode Bayar  : ${trx.metodePembayaran}`,
+        `Bayar         : ${formatRupiah(trx.bayarNominal)}`,
+        `Kembalian     : ${formatRupiah(trx.kembalian)}`
+      ];
+
+      if (info) {
+        lines.push(
+          `--------------------------------`,
+          `*RINGKASAN AKUN & SHU (TAHUN BUKU ${info.tahunBuku})*`,
+          `• Belanja Periode Buku ${info.tahunBuku} : ${formatRupiah(info.totalBelanjaPeriodeIni)} *(reset tiap tutup buku)*`,
+          `• Total Belanja Selama Jadi Anggota : ${formatRupiah(info.totalBelanjaSelamaAnggota)}`,
+          `• Total Simpanan (Pokok+Wajib+Sukarela) : ${formatRupiah(info.totalSimpanan)}`,
+          `• Estimasi SHU Sementara : *${formatRupiah(info.estimasiShu)}* (Jasa Modal: ${formatRupiah(info.jasaModal)} + Jasa Usaha: ${formatRupiah(info.jasaUsaha)})`
+        );
+      }
+
+      lines.push(`--------------------------------`, `Terima kasih telah berbelanja di Koperasi Merah Putih Padalarang.`);
+      return lines.join('\n');
+    }
+
+    function sendMemberReceiptWhatsApp(trxId) {
+      const trx = (appState.transactions || []).find((t) => t.id === trxId) || lastReceiptData;
+      if (!trx || !trx.memberId) {
+        showToast('Struk anggota tidak ditemukan.', 'error');
+        return;
+      }
+      const m = (appState.members || []).find((x) => x.id === trx.memberId);
+      if (!m) {
+        showToast('Data nomor WhatsApp anggota tidak ditemukan.', 'error');
+        return;
+      }
+      const waPhone = normalizeWaPhone(m.noHp);
+      const waText = encodeURIComponent(buildMemberWhatsAppReceiptText(trx));
+      const waUrl = `https://wa.me/${waPhone}?text=${waText}`;
+      const win = window.open(waUrl, '_blank', 'noopener');
+      if (!win) {
+        showToast('Izinkan pop-up browser agar WhatsApp struk terbuka otomatis.', 'warning');
+      }
     }
 
     function printPosReceipt(trxId) {
@@ -2780,16 +2945,17 @@
         showToast('Data struk transaksi tidak ditemukan.', 'error');
         return;
       }
-      const win = window.open('', '_blank', 'width=420,height=640');
+      const memberInfo = trx.memberId ? buildMemberReceiptSummary(trx.memberId, trx) : null;
+      const win = window.open('', '_blank', 'width=420,height=720');
       if (!win) {
         showToast('Izinkan pop-up browser untuk mencetak struk.', 'warning');
         return;
       }
       win.document.write(`
         <html><head><title>Struk ${escapeHtml(trx.id)}</title>
-        <style>body{font-family:monospace;padding:16px;font-size:12px;color:#0f172a}hr{border:none;border-top:1px dashed #64748b;margin:8px 0}.row{display:flex;justify-content:space-between;margin:4px 0}</style></head>
+        <style>body{font-family:monospace;padding:16px;font-size:12px;color:#0f172a}hr{border:none;border-top:1px dashed #64748b;margin:8px 0}.row{display:flex;justify-content:space-between;gap:8px;margin:4px 0}.box{border:1px dashed #64748b;padding:8px;margin-top:8px}</style></head>
         <body>
-          <div style="text-align:center;font-weight:bold;font-size:14px">KOPERASI MERAH PUTIH</div>
+          <div style="text-align:center;font-weight:bold;font-size:14px">KOPERASI MERAH PUTIH PADALARANG</div>
           <div style="text-align:center;font-size:11px">Struk Pembayaran Kasir POS</div>
           <hr/>
           <div>No: ${escapeHtml(trx.id)}</div>
@@ -2806,8 +2972,18 @@
           <div class="row"><span>Metode</span><span>${escapeHtml(trx.metodePembayaran)}</span></div>
           <div class="row"><span>Bayar</span><span>${formatRupiah(trx.bayarNominal)}</span></div>
           <div class="row"><span>Kembali</span><span>${formatRupiah(trx.kembalian)}</span></div>
+          ${memberInfo ? `
+            <div class="box">
+              <div style="font-weight:bold;margin-bottom:4px">RINGKASAN ANGGOTA (TAHUN BUKU ${memberInfo.tahunBuku})</div>
+              <div class="row"><span>Belanja Periode ${memberInfo.tahunBuku}*:</span><strong>${formatRupiah(memberInfo.totalBelanjaPeriodeIni)}</strong></div>
+              <div class="row"><span>Total Belanja Sejak Anggota:</span><strong>${formatRupiah(memberInfo.totalBelanjaSelamaAnggota)}</strong></div>
+              <div class="row"><span>Total Simpanan Anggota:</span><strong>${formatRupiah(memberInfo.totalSimpanan)}</strong></div>
+              <div class="row"><span>Estimasi SHU Sementara:</span><strong>${formatRupiah(memberInfo.estimasiShu)}</strong></div>
+              <div style="font-size:10px;margin-top:4px">*Belanja periode & SHU tahunan di-reset otomatis saat tutup buku tahunan setelah pembagian SHU.</div>
+            </div>
+          ` : ''}
           <hr/>
-          <div style="text-align:center;margin-top:10px">Terima kasih telah berbelanja di Koperasi Merah Putih</div>
+          <div style="text-align:center;margin-top:10px">Terima kasih telah berbelanja di Koperasi Merah Putih Padalarang</div>
           <script>window.print();<\/script>
         </body></html>
       `);
@@ -2896,8 +3072,9 @@
                   type="text"
                   id="pos-barcode-input"
                   value="${escapeHtml(posBarcodeInput)}"
-                  oninput="posBarcodeInput = this.value;"
-                  placeholder="Arahkan alat scan barcode atau ketik kode barcode lalu tekan Enter..."
+                  oninput="handleBarcodeAutoInput(this.value);"
+                  onkeydown="if(event.key === 'Enter'){ event.preventDefault(); handleBarcodeScanSubmit(event); }"
+                  placeholder="Scan barcode (otomatis masuk keranjang tanpa klik)..."
                   autocomplete="off"
                   class="w-full bg-transparent font-mono font-bold text-slate-900 focus:outline-none"
                 />
@@ -3074,9 +3251,14 @@
               </form>
 
               ${lastReceiptData ? `
-                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
-                  <span class="font-bold text-emerald-900">Struk terakhir: ${escapeHtml(lastReceiptData.id)}</span>
-                  <button type="button" onclick="printPosReceipt('${lastReceiptData.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold cursor-pointer">Cetak Struk</button>
+                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-bold text-emerald-900">Struk terakhir: ${escapeHtml(lastReceiptData.id)} (${lastReceiptData.tipePembeli === 'ANGGOTA' ? 'Anggota' : 'Non-Anggota'})</span>
+                  <div class="flex items-center gap-1.5">
+                    ${lastReceiptData.memberId ? `
+                      <button type="button" onclick="sendMemberReceiptWhatsApp('${lastReceiptData.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer">Kirim Struk WA</button>
+                    ` : ''}
+                    <button type="button" onclick="printPosReceipt('${lastReceiptData.id}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer">Cetak Struk</button>
+                  </div>
                 </div>
               ` : ''}
             </div>
@@ -3108,7 +3290,7 @@
 
       prod.stok = Number(prod.stok || 0) - qty;
       const nowStr = new Date().toLocaleString('sv-SE').slice(0, 16).replace('T', ' ');
-      const actor = authSession?.nama || SINGLE_MANAJER_ACCOUNT.username;
+      const actor = getCurrentActorName('Manajer');
 
       appState.stockMovements.unshift({
         id: 'OUT-' + Date.now(),
@@ -3460,7 +3642,7 @@
         nominal,
         metode,
         catatan: catatan || `${tipe === 'tambah' ? 'Setoran' : 'Penarikan'} Simpanan ${jenis}`,
-        petugas: authSession?.nama || SINGLE_PENGURUS_ACCOUNT.username
+        petugas: getCurrentActorName('Pengurus')
       });
 
       saveAppState();
@@ -3654,7 +3836,7 @@
         qtyDelta: stok,
         stokAkhir: stok,
         catatan: 'Input barang baru gerai',
-        petugas: authSession?.nama || SINGLE_PENGURUS_ACCOUNT.username
+        petugas: getCurrentActorName('Pengurus')
       });
 
       saveAppState();
@@ -3728,7 +3910,7 @@
         qtyDelta: delta,
         stokAkhir: prod.stok,
         catatan: note || tipe,
-        petugas: authSession?.nama || SINGLE_PENGURUS_ACCOUNT.username
+        petugas: getCurrentActorName('Pengurus')
       });
 
       saveAppState();
@@ -3755,7 +3937,7 @@
             qtyDelta: Number(item.qty || 0),
             stokAkhir: prod.stok,
             catatan: `Retur transaksi ${trx.id}`,
-            petugas: authSession?.nama || SINGLE_PENGURUS_ACCOUNT.username
+            petugas: getCurrentActorName('Pengurus')
           });
         }
       });
@@ -4161,7 +4343,7 @@
           nominal: est.totalShu,
           metode: 'Konversi SHU Tahunan',
           catatan: `Pencairan SHU Tahun Buku ${appState.meta.tahunBukuAktif}`,
-          petugas: authSession?.nama || SINGLE_PENGURUS_ACCOUNT.username
+          petugas: getCurrentActorName('Pengurus')
         });
       }
 
@@ -4170,11 +4352,54 @@
         tanggal: todayStr,
         nominal: est.totalShu,
         metode,
-        petugas: authSession?.nama || SINGLE_PENGURUS_ACCOUNT.username
+        petugas: getCurrentActorName('Pengurus')
       };
 
       saveAppState();
       showToast(`SHU ${m.namaLengkap} sebesar ${formatRupiah(est.totalShu)} dicairkan via ${metode}.`, 'success');
+      renderApp();
+    }
+
+    function handleExecuteAnnualTutupBuku(e) {
+      e.preventDefault();
+      const confirmWord = (document.getElementById('tutup-buku-confirm')?.value || '').trim().toUpperCase();
+      if (confirmWord !== 'TUTUP BUKU') {
+        showToast('Ketik kata TUTUP BUKU untuk mengonfirmasi penutupan tahun buku.', 'error');
+        return;
+      }
+      const nextYear = Number(document.getElementById('tutup-buku-next-year')?.value || (Number(appState.meta?.tahunBukuAktif || 2026) + 1));
+      const oldYear = Number(appState.meta?.tahunBukuAktif || 2026);
+      const rt = calculateRealtimeOmzetAndShuMetrics();
+
+      if (!Array.isArray(appState.tutupBukuArchives)) appState.tutupBukuArchives = [];
+      appState.tutupBukuArchives.unshift({
+        id: 'TB-' + oldYear + '-' + Date.now(),
+        tahunBuku: oldYear,
+        tanggalTutup: new Date().toISOString().slice(0, 10),
+        petugas: getCurrentActorName('Pengurus'),
+        totalOmzet: rt.omzetAkumulasi,
+        totalShuKotor: rt.shuKotorAkumulasi,
+        totalOperasional: rt.totalOperasional,
+        sisaShuBersih: rt.sisaShuBersihTersedia,
+        jumlahPencairan: Object.keys(appState.shuDisbursements || {}).length
+      });
+
+      // Reset akumulasi belanja periode SHU berjalan setiap anggota untuk memulai tahun buku baru,
+      // sementara totalBelanjaSejakAwal (akumulasi sepanjang menjadi anggota) dan saldo simpanan tetap terjaga.
+      (appState.members || []).forEach((m) => {
+        m.belanjaPeriodeShuIni = 0;
+      });
+
+      // Reset transaksi & pencairan SHU tahun buku lama agar perhitungan SHU tahun buku baru dimulai bersih dari 0
+      appState.transactions = [];
+      appState.operationalExpenses = [];
+      appState.shuDisbursements = {};
+      appState.ratSettings.totalShuKoperasiTahunIni = 0;
+      appState.meta.tahunBukuAktif = nextYear;
+      appState.meta.tanggalTutupBuku = `${nextYear}-12-31`;
+
+      saveAppState();
+      showToast(`Tutup Buku Tahun ${oldYear} selesai! Periode SHU Tahun Buku ${nextYear} telah dimulai dan perhitungan SHU tahunan di-reset.`, 'success');
       renderApp();
     }
 
@@ -4303,6 +4528,44 @@
                 `).join('')}
               </div>
             </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <h3 class="font-extrabold text-slate-900 text-sm">Tutup Buku Tahunan &amp; Reset Siklus SHU Tahun Berikutnya</h3>
+                <p class="text-slate-500">Jalankan setelah pembagian/pencairan SHU Tahun Buku <strong>${appState.meta.tahunBukuAktif}</strong> selesai dilaksanakan. Sistem akan mengarsipkan laporan tahun berjalan, mereset belanja periode SHU &amp; pos SHU tahunan ke Rp 0 untuk tahun buku baru, serta mempertahankan total belanja sepanjang keanggotaan dan saldo simpanan anggota.</p>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-slate-900 text-white font-bold text-[11px] shrink-0">Tahun Buku Aktif: ${appState.meta.tahunBukuAktif}</span>
+            </div>
+
+            <form onsubmit="handleExecuteAnnualTutupBuku(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+              <div class="sm:col-span-3">
+                <label class="block font-bold mb-1">Tahun Buku Selanjutnya</label>
+                <input type="number" id="tutup-buku-next-year" required value="${Number(appState.meta.tahunBukuAktif || 2026) + 1}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-bold" />
+              </div>
+              <div class="sm:col-span-5">
+                <label class="block font-bold mb-1">Ketik <span class="font-mono text-merah-700">TUTUP BUKU</span> untuk Konfirmasi</label>
+                <input type="text" id="tutup-buku-confirm" required placeholder="TUTUP BUKU" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-mono uppercase" />
+              </div>
+              <div class="sm:col-span-4">
+                <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-extrabold cursor-pointer">
+                  Tutup Buku &amp; Reset SHU Baru
+                </button>
+              </div>
+            </form>
+
+            ${(appState.tutupBukuArchives || []).length > 0 ? `
+              <div class="pt-2 border-t border-slate-100 space-y-1.5">
+                <div class="font-bold text-slate-700">Arsip Tutup Buku Sebelumnya:</div>
+                ${(appState.tutupBukuArchives || []).map((arc) => `
+                  <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap justify-between gap-2 text-[11px]">
+                    <span><strong>Tahun Buku ${arc.tahunBuku}</strong> (Ditutup: ${escapeHtml(arc.tanggalTutup)} oleh ${escapeHtml(arc.petugas)})</span>
+                    <span>Omzet: <strong>${formatRupiah(arc.totalOmzet)}</strong> &bull; SHU Bersih: <strong>${formatRupiah(arc.sisaShuBersih)}</strong></span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
           </div>
 
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
@@ -4467,6 +4730,40 @@
                 Reset ke Data Awal
               </button>
             </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div>
+              <h3 class="font-extrabold text-slate-900 text-sm">Keamanan Akun Staf (Server-Side Supabase)</h3>
+              <p class="text-slate-500">Ubah username, kata sandi Pengurus/Manajer, atau PIN Kasir langsung ke database terenkripsi tanpa menyimpannya di kode HTML.</p>
+            </div>
+            <form onsubmit="handleUpdateStaffSecret(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label class="block font-bold mb-1">Peran Target *</label>
+                <select id="staff-sec-role" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+                  <option value="pengurus">Pengurus Utama</option>
+                  <option value="manajer">Manajer Gerai</option>
+                  <option value="kasir">Kasir POS (PIN)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold mb-1">Username Target *</label>
+                <input type="text" id="staff-sec-username" required placeholder="Username (mis. KopdesPadalara / KasirPOS)" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-bold mb-1">Sandi Pengurus Saat Ini *</label>
+                <input type="password" id="staff-sec-current" required placeholder="Konfirmasi sandi Anda" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-bold mb-1">Sandi / PIN Baru *</label>
+                <input type="password" id="staff-sec-new" required minlength="4" placeholder="Sandi atau PIN baru" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+              </div>
+              <div class="sm:col-span-2 lg:col-span-4 flex justify-end">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-extrabold cursor-pointer">
+                  Simpan Kredensial Baru ke Server
+                </button>
+              </div>
+            </form>
           </div>
 
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
@@ -4853,6 +5150,13 @@
       }
 
       if (window.lucide) lucide.createIcons();
+      if (authSession && (
+        authSession.role === 'kasir' ||
+        (authSession.role === 'manajer' && manajerActiveTab === 'kasir') ||
+        (authSession.role === 'pengurus' && pengurusActiveTab === 'kasir')
+      )) {
+        focusBarcodeScannerInput();
+      }
     }
 
     document.addEventListener('DOMContentLoaded', () => {
