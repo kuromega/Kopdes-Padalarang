@@ -116,6 +116,400 @@
     let cloudSyncStatus = supabaseClient ? 'connecting' : 'local-only';
     let cloudLastError = '';
 
+    function toFiniteNumber(val, fallback = 0) {
+      const n = Number(val);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function toCleanString(val, fallback = '') {
+      if (val === null || val === undefined) return fallback;
+      return String(val);
+    }
+
+    function normalizeMemberRecord(m, idx = 0) {
+      const src = (m && typeof m === 'object') ? m : {};
+      const id = toCleanString(src.id).trim() || `mem-norm-${Date.now()}-${idx}`;
+      const nomorAnggota = toCleanString(src.nomorAnggota).trim() || `KMP-${String(idx + 1).padStart(4, '0')}`;
+      const mutasi = Array.isArray(src.mutasiSimpanan)
+        ? src.mutasiSimpanan.filter((x) => x && typeof x === 'object').map((mut, mIdx) => ({
+            id: toCleanString(mut.id).trim() || `MUT-${id}-${mIdx}`,
+            tanggal: toCleanString(mut.tanggal, new Date().toISOString().slice(0, 10)),
+            jenis: ['Pokok', 'Wajib', 'Sukarela'].includes(mut.jenis) ? mut.jenis : 'Wajib',
+            tipe: mut.tipe === 'tarik' ? 'tarik' : 'tambah',
+            nominal: Math.max(0, toFiniteNumber(mut.nominal, 0)),
+            metode: toCleanString(mut.metode, 'Tunai'),
+            catatan: toCleanString(mut.catatan, ''),
+            petugas: toCleanString(mut.petugas, 'Sistem')
+          }))
+        : [];
+
+      const loans = Array.isArray(src.loans)
+        ? src.loans.filter((l) => l && typeof l === 'object').map((loan, lIdx) => {
+            const tenor = Math.max(1, Math.round(toFiniteNumber(loan.tenor, 1)));
+            const installments = Array.isArray(loan.installments)
+              ? loan.installments.filter((inst) => inst && typeof inst === 'object').map((inst, iIdx) => ({
+                  nomor: Math.max(1, Math.round(toFiniteNumber(inst.nomor, iIdx + 1))),
+                  jatuhTempo: toCleanString(inst.jatuhTempo, new Date().toISOString().slice(0, 10)),
+                  nominal: Math.max(0, toFiniteNumber(inst.nominal, 0)),
+                  status: inst.status === 'Lunas' ? 'Lunas' : 'Belum Bayar',
+                  tanggalBayar: inst.tanggalBayar ? toCleanString(inst.tanggalBayar) : null,
+                  metodeBayar: inst.metodeBayar ? toCleanString(inst.metodeBayar) : null
+                }))
+              : [];
+            return {
+              id: toCleanString(loan.id).trim() || `PINJ-${id}-${lIdx}`,
+              tanggalCair: toCleanString(loan.tanggalCair, new Date().toISOString().slice(0, 10)),
+              pokokPinjaman: Math.max(0, toFiniteNumber(loan.pokokPinjaman, 0)),
+              tenor,
+              bungaPersen: Math.max(0, toFiniteNumber(loan.bungaPersen, 1.5)),
+              skemaBunga: loan.skemaBunga === 'Menurun' ? 'Menurun' : 'Flat',
+              installments
+            };
+          })
+        : [];
+
+      const normalized = {
+        ...src,
+        id,
+        nomorAnggota,
+        nik: sanitizeNikInput(src.nik || ''),
+        namaLengkap: toCleanString(src.namaLengkap, 'Anggota Tanpa Nama').trim() || 'Anggota Tanpa Nama',
+        tempatLahir: toCleanString(src.tempatLahir, ''),
+        tanggalLahir: toCleanString(src.tanggalLahir, ''),
+        jenisKelamin: src.jenisKelamin === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
+        alamat: toCleanString(src.alamat, ''),
+        noHp: toCleanString(src.noHp, ''),
+        tanggalBergabung: toCleanString(src.tanggalBergabung, new Date().toISOString().slice(0, 10)),
+        statusKeanggotaan: src.statusKeanggotaan === 'Aktif' ? 'Aktif' : 'Keluar / Non-Aktif',
+        tanggalKeluar: src.tanggalKeluar ? toCleanString(src.tanggalKeluar) : null,
+        alasanKeluar: src.alasanKeluar ? toCleanString(src.alasanKeluar) : null,
+        email: toCleanString(src.email, ''),
+        passwordHash: toCleanString(src.passwordHash, ''),
+        passwordResetHistory: Array.isArray(src.passwordResetHistory) ? src.passwordResetHistory : [],
+        saldoPokok: Math.max(0, toFiniteNumber(src.saldoPokok, 0)),
+        saldoWajib: Math.max(0, toFiniteNumber(src.saldoWajib, 0)),
+        saldoSukarela: Math.max(0, toFiniteNumber(src.saldoSukarela, 0)),
+        totalBelanjaSejakAwal: Math.max(0, toFiniteNumber(src.totalBelanjaSejakAwal, 0)),
+        belanjaPeriodeShuIni: Math.max(0, toFiniteNumber(src.belanjaPeriodeShuIni, 0)),
+        mutasiSimpanan: mutasi,
+        loans
+      };
+      if (src.password && !normalized.passwordHash) {
+        normalized.password = toCleanString(src.password);
+      }
+      return normalized;
+    }
+
+    function normalizeProductRecord(p, idx = 0) {
+      const src = (p && typeof p === 'object') ? p : {};
+      const id = toCleanString(src.id).trim() || `PRD-NORM-${idx}`;
+      return {
+        ...src,
+        id,
+        barcode: toCleanString(src.barcode).trim() || `8990000${String(idx + 1).padStart(4, '0')}`,
+        nama: toCleanString(src.nama, 'Produk Tanpa Nama').trim() || 'Produk Tanpa Nama',
+        hpp: Math.max(0, toFiniteNumber(src.hpp, 0)),
+        hargaJual: Math.max(0, toFiniteNumber(src.hargaJual, 0)),
+        stok: Math.max(0, Math.round(toFiniteNumber(src.stok, 0))),
+        batasStokMinimum: Math.max(0, Math.round(toFiniteNumber(src.batasStokMinimum, 5)))
+      };
+    }
+
+    function normalizeAndValidateAppState(rawState, fallbackBase = null) {
+      const defaults = fallbackBase && typeof fallbackBase === 'object' ? fallbackBase : createInitialData();
+      if (!rawState || typeof rawState !== 'object' || Array.isArray(rawState)) {
+        return { valid: false, state: defaults, warnings: ['Payload state kosong atau bukan objek JSON valid.'] };
+      }
+
+      const warnings = [];
+      const activeYear = Math.max(2020, Math.round(toFiniteNumber(rawState?.meta?.tahunBukuAktif, defaults.meta.tahunBukuAktif || 2026)));
+      const meta = {
+        ...defaults.meta,
+        ...(rawState.meta && typeof rawState.meta === 'object' ? rawState.meta : {}),
+        lastSavedAt: toCleanString(rawState?.meta?.lastSavedAt) || new Date().toISOString(),
+        lastBackupAt: rawState?.meta?.lastBackupAt ? toCleanString(rawState.meta.lastBackupAt) : null,
+        tahunBukuAktif: activeYear,
+        tanggalTutupBuku: toCleanString(rawState?.meta?.tanggalTutupBuku) || `${activeYear}-12-31`,
+        rekeningKoperasi: toCleanString(rawState?.meta?.rekeningKoperasi) || defaults.meta.rekeningKoperasi
+      };
+
+      const rawShuPct = rawState?.ratSettings?.persentaseShu || {};
+      const defShuPct = defaults.ratSettings.persentaseShu;
+      let jasaModal = Math.max(0, toFiniteNumber(rawShuPct.jasaModal, defShuPct.jasaModal));
+      let jasaUsaha = Math.max(0, toFiniteNumber(rawShuPct.jasaUsaha, defShuPct.jasaUsaha));
+      let danaCadangan = Math.max(0, toFiniteNumber(rawShuPct.danaCadangan, defShuPct.danaCadangan));
+      let pengurus = Math.max(0, toFiniteNumber(rawShuPct.pengurus, defShuPct.pengurus));
+      let sosialPendidikan = Math.max(0, toFiniteNumber(rawShuPct.sosialPendidikan, defShuPct.sosialPendidikan));
+      const sumPct = jasaModal + jasaUsaha + danaCadangan + pengurus + sosialPendidikan;
+      if (Math.round(sumPct) !== 100) {
+        warnings.push(`Persentase pembagian SHU cloud tidak berjumlah 100% (${sumPct}%), dinormalisasi ke konfigurasi aman.`);
+        jasaModal = defShuPct.jasaModal;
+        jasaUsaha = defShuPct.jasaUsaha;
+        danaCadangan = defShuPct.danaCadangan;
+        pengurus = defShuPct.pengurus;
+        sosialPendidikan = defShuPct.sosialPendidikan;
+      }
+
+      const ratSettings = {
+        ...defaults.ratSettings,
+        ...(rawState.ratSettings && typeof rawState.ratSettings === 'object' ? rawState.ratSettings : {}),
+        persentaseShu: { jasaModal, jasaUsaha, danaCadangan, pengurus, sosialPendidikan },
+        simpananPokokDefault: Math.max(0, toFiniteNumber(rawState?.ratSettings?.simpananPokokDefault, defaults.ratSettings.simpananPokokDefault)),
+        simpananWajibDefault: Math.max(0, toFiniteNumber(rawState?.ratSettings?.simpananWajibDefault, defaults.ratSettings.simpananWajibDefault)),
+        bungaPinjamanPersen: Math.max(0, toFiniteNumber(rawState?.ratSettings?.bungaPinjamanPersen, defaults.ratSettings.bungaPinjamanPersen)),
+        skemaBunga: rawState?.ratSettings?.skemaBunga === 'Menurun' ? 'Menurun' : 'Flat',
+        toleransiHariMandet: Math.max(0, Math.round(toFiniteNumber(rawState?.ratSettings?.toleransiHariMandet, defaults.ratSettings.toleransiHariMandet))),
+        totalShuKoperasiTahunIni: Math.max(0, toFiniteNumber(rawState?.ratSettings?.totalShuKoperasiTahunIni, defaults.ratSettings.totalShuKoperasiTahunIni))
+      };
+
+      const hasValidMembersArray = Array.isArray(rawState.members);
+      if (!hasValidMembersArray) {
+        warnings.push('Array members tidak valid pada payload, menggunakan daftar anggota lokal/default.');
+      }
+      const members = hasValidMembersArray
+        ? rawState.members.filter((m) => m && typeof m === 'object').map((m, idx) => normalizeMemberRecord(m, idx))
+        : defaults.members.map((m, idx) => normalizeMemberRecord(m, idx));
+
+      const hasValidProductsArray = Array.isArray(rawState.products);
+      if (!hasValidProductsArray) {
+        warnings.push('Array products tidak valid pada payload, menggunakan katalog lokal/default.');
+      }
+      const products = hasValidProductsArray
+        ? rawState.products.filter((p) => p && typeof p === 'object').map((p, idx) => normalizeProductRecord(p, idx))
+        : defaults.products.map((p, idx) => normalizeProductRecord(p, idx));
+
+      const pendingRegistrations = Array.isArray(rawState.pendingRegistrations)
+        ? rawState.pendingRegistrations.filter((r) => r && typeof r === 'object').map((r, idx) => ({
+            ...r,
+            id: toCleanString(r.id).trim() || `REG-NORM-${idx}`,
+            submittedAt: toCleanString(r.submittedAt, new Date().toLocaleString('sv-SE').slice(0, 16).replace('T', ' ')),
+            status: toCleanString(r.status, 'Menunggu Persetujuan'),
+            nik: sanitizeNikInput(r.nik || ''),
+            namaLengkap: toCleanString(r.namaLengkap, 'Calon Anggota'),
+            tempatLahir: toCleanString(r.tempatLahir, ''),
+            tanggalLahir: toCleanString(r.tanggalLahir, ''),
+            jenisKelamin: r.jenisKelamin === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
+            alamat: toCleanString(r.alamat, ''),
+            noHp: toCleanString(r.noHp, ''),
+            email: toCleanString(r.email, ''),
+            passwordHash: toCleanString(r.passwordHash, ''),
+            simpananPokokNominal: Math.max(0, toFiniteNumber(r.simpananPokokNominal, ratSettings.simpananPokokDefault)),
+            metodePembayaran: toCleanString(r.metodePembayaran, 'Tunai')
+          }))
+        : [];
+
+      const stockMovements = Array.isArray(rawState.stockMovements)
+        ? rawState.stockMovements.filter((s) => s && typeof s === 'object').map((s, idx) => ({
+            ...s,
+            id: toCleanString(s.id).trim() || `STK-NORM-${idx}`,
+            tanggal: toCleanString(s.tanggal, ''),
+            barcode: toCleanString(s.barcode, ''),
+            namaProduk: toCleanString(s.namaProduk, ''),
+            tipe: toCleanString(s.tipe, 'Mutasi Stok'),
+            qtyDelta: toFiniteNumber(s.qtyDelta, 0),
+            stokAkhir: Math.max(0, toFiniteNumber(s.stokAkhir, 0)),
+            catatan: toCleanString(s.catatan, ''),
+            petugas: toCleanString(s.petugas, 'Sistem')
+          }))
+        : [];
+
+      const kasirSessions = Array.isArray(rawState.kasirSessions)
+        ? rawState.kasirSessions.filter((s) => s && typeof s === 'object').map((s, idx) => ({
+            ...s,
+            id: toCleanString(s.id).trim() || `SHF-NORM-${idx}`,
+            namaKasir: toCleanString(s.namaKasir, 'Kasir'),
+            shift: toCleanString(s.shift, 'Shift 1'),
+            waktuMulai: toCleanString(s.waktuMulai, ''),
+            waktuSelesai: s.waktuSelesai ? toCleanString(s.waktuSelesai) : null,
+            modalAwal: Math.max(0, toFiniteNumber(s.modalAwal, 0)),
+            jumlahTransaksi: Math.max(0, Math.round(toFiniteNumber(s.jumlahTransaksi, 0))),
+            totalOmsetTransaksi: Math.max(0, toFiniteNumber(s.totalOmsetTransaksi, 0)),
+            omsetTunaiSistem: Math.max(0, toFiniteNumber(s.omsetTunaiSistem, 0)),
+            omsetNonTunaiSistem: Math.max(0, toFiniteNumber(s.omsetNonTunaiSistem, 0)),
+            estimasiLabaKotor: Math.max(0, toFiniteNumber(s.estimasiLabaKotor, 0)),
+            uangFisikAktual: s.uangFisikAktual !== null && s.uangFisikAktual !== undefined ? toFiniteNumber(s.uangFisikAktual, 0) : null,
+            selisihOmset: s.selisihOmset !== null && s.selisihOmset !== undefined ? toFiniteNumber(s.selisihOmset, 0) : null,
+            catatanTutup: toCleanString(s.catatanTutup, ''),
+            status: s.status === 'Sudah Tutup Shift' ? 'Sudah Tutup Shift' : 'Belum Tutup Shift'
+          }))
+        : [];
+
+      const transactions = Array.isArray(rawState.transactions)
+        ? rawState.transactions.filter((t) => t && typeof t === 'object').map((t, idx) => ({
+            ...t,
+            id: toCleanString(t.id).trim() || `TRX-NORM-${idx}`,
+            tanggal: toCleanString(t.tanggal, ''),
+            shiftId: toCleanString(t.shiftId, ''),
+            kasir: toCleanString(t.kasir, 'Kasir'),
+            tipePembeli: t.tipePembeli === 'ANGGOTA' ? 'ANGGOTA' : 'NON_ANGGOTA',
+            memberId: t.memberId ? toCleanString(t.memberId) : null,
+            pembeli: toCleanString(t.pembeli, 'Pembeli Umum'),
+            items: Array.isArray(t.items)
+              ? t.items.filter((it) => it && typeof it === 'object').map((it, iIdx) => ({
+                  productId: toCleanString(it.productId, `PRD-${iIdx}`),
+                  barcode: toCleanString(it.barcode, ''),
+                  nama: toCleanString(it.nama, 'Item'),
+                  hpp: Math.max(0, toFiniteNumber(it.hpp, 0)),
+                  hargaJual: Math.max(0, toFiniteNumber(it.hargaJual, 0)),
+                  qty: Math.max(1, Math.round(toFiniteNumber(it.qty, 1)))
+                }))
+              : [],
+            totalBelanja: Math.max(0, toFiniteNumber(t.totalBelanja, 0)),
+            totalHpp: Math.max(0, toFiniteNumber(t.totalHpp, 0)),
+            labaKotor: Math.max(0, toFiniteNumber(t.labaKotor, 0)),
+            metodePembayaran: toCleanString(t.metodePembayaran, 'Tunai'),
+            bayarNominal: Math.max(0, toFiniteNumber(t.bayarNominal, 0)),
+            kembalian: Math.max(0, toFiniteNumber(t.kembalian, 0)),
+            status: t.status === 'Dibatalkan / Retur' ? 'Dibatalkan / Retur' : 'Selesai',
+            tahunBuku: Math.max(2020, Math.round(toFiniteNumber(t.tahunBuku, activeYear)))
+          }))
+        : [];
+
+      const operationalExpenses = Array.isArray(rawState.operationalExpenses)
+        ? rawState.operationalExpenses.filter((e) => e && typeof e === 'object').map((e, idx) => ({
+            ...e,
+            id: toCleanString(e.id).trim() || `OPR-NORM-${idx}`,
+            tanggal: toCleanString(e.tanggal, new Date().toISOString().slice(0, 10)),
+            waktu: toCleanString(e.waktu || e.tanggal, ''),
+            kategori: toCleanString(e.kategori, 'Operasional Harian'),
+            keterangan: toCleanString(e.keterangan, ''),
+            nominal: Math.max(0, toFiniteNumber(e.nominal, 0)),
+            petugas: toCleanString(e.petugas, 'Pengurus')
+          }))
+        : [];
+
+      const normalizedState = {
+        meta,
+        shuDisbursements: (rawState.shuDisbursements && typeof rawState.shuDisbursements === 'object' && !Array.isArray(rawState.shuDisbursements))
+          ? rawState.shuDisbursements
+          : {},
+        tutupBukuArchives: Array.isArray(rawState.tutupBukuArchives) ? rawState.tutupBukuArchives : [],
+        pendingRegistrations,
+        ratSettings,
+        members,
+        products,
+        stockMovements,
+        kasirSessions,
+        transactions,
+        operationalExpenses,
+        fraudReviewStatuses: (rawState.fraudReviewStatuses && typeof rawState.fraudReviewStatuses === 'object' && !Array.isArray(rawState.fraudReviewStatuses))
+          ? rawState.fraudReviewStatuses
+          : {},
+        fraudManualFlags: Array.isArray(rawState.fraudManualFlags) ? rawState.fraudManualFlags : [],
+        treasuryAudits: Array.isArray(rawState.treasuryAudits) ? rawState.treasuryAudits : []
+      };
+
+      const isCriticallyValid = hasValidMembersArray && hasValidProductsArray;
+      return { valid: isCriticallyValid, state: normalizedState, warnings };
+    }
+
+    function mergeCollectionById(localArr = [], remoteArr = [], priority = 'remote') {
+      const map = new Map();
+      const first = priority === 'local' ? remoteArr : localArr;
+      const second = priority === 'local' ? localArr : remoteArr;
+
+      for (const item of (first || [])) {
+        if (item && item.id) map.set(item.id, item);
+      }
+      for (const item of (second || [])) {
+        if (item && item.id) {
+          const prev = map.get(item.id);
+          map.set(item.id, prev ? { ...prev, ...item } : item);
+        }
+      }
+      return Array.from(map.values());
+    }
+
+    function mergeAppStates(localState, remoteState) {
+      if (!remoteState || typeof remoteState !== 'object') return localState;
+      if (!localState || typeof localState !== 'object') return remoteState;
+
+      const localSaved = Date.parse(localState?.meta?.lastSavedAt || 0) || 0;
+      const remoteSaved = Date.parse(remoteState?.meta?.lastSavedAt || 0) || 0;
+      const localNewer = localSaved >= remoteSaved;
+
+      return {
+        ...remoteState,
+        ...(localNewer ? localState : {}),
+        meta: {
+          ...(remoteState.meta || {}),
+          ...(localState.meta || {}),
+          lastSavedAt: new Date(Math.max(localSaved, remoteSaved, Date.now())).toISOString()
+        },
+        ratSettings: localNewer
+          ? { ...(remoteState.ratSettings || {}), ...(localState.ratSettings || {}) }
+          : { ...(localState.ratSettings || {}), ...(remoteState.ratSettings || {}) },
+        members: mergeCollectionById(localState.members, remoteState.members, 'local'),
+        products: mergeCollectionById(localState.products, remoteState.products, 'local'),
+        pendingRegistrations: mergeCollectionById(localState.pendingRegistrations, remoteState.pendingRegistrations, 'local'),
+        stockMovements: mergeCollectionById(localState.stockMovements, remoteState.stockMovements, 'local'),
+        kasirSessions: mergeCollectionById(localState.kasirSessions, remoteState.kasirSessions, 'local'),
+        transactions: mergeCollectionById(localState.transactions, remoteState.transactions, 'local'),
+        operationalExpenses: mergeCollectionById(localState.operationalExpenses, remoteState.operationalExpenses, 'local'),
+        fraudManualFlags: mergeCollectionById(localState.fraudManualFlags, remoteState.fraudManualFlags, 'local'),
+        treasuryAudits: Array.isArray(localState.treasuryAudits) && localState.treasuryAudits.length
+          ? localState.treasuryAudits
+          : (remoteState.treasuryAudits || []),
+        shuDisbursements: {
+          ...(remoteState.shuDisbursements || {}),
+          ...(localState.shuDisbursements || {})
+        },
+        fraudReviewStatuses: {
+          ...(remoteState.fraudReviewStatuses || {}),
+          ...(localState.fraudReviewStatuses || {})
+        }
+      };
+      return normalizeAndValidateAppState(mergedRaw, localState).state;
+    }
+
+    function applyRemoteStateSafely(nextState, nextVersion, toastMessage = '') {
+      const validation = normalizeAndValidateAppState(nextState, appState);
+      if (!validation.valid) {
+        console.warn('Payload cloud ditolak karena gagal validasi skema kritis:', validation.warnings);
+        cloudSyncStatus = 'error';
+        cloudLastError = 'Skema data cloud tidak valid';
+        updateStatusIndicators();
+        showToast('Pembaruan cloud ditolak karena struktur data tidak valid.', 'error');
+        return;
+      }
+      if (validation.warnings.length > 0) {
+        console.info('Normalisasi skema cloud diterapkan:', validation.warnings);
+      }
+
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = null;
+      isApplyingRemoteUpdate = true;
+      try {
+        const activeEl = document.activeElement;
+        const activeId = activeEl?.id || '';
+        const selStart = typeof activeEl?.selectionStart === 'number' ? activeEl.selectionStart : null;
+        const selEnd = typeof activeEl?.selectionEnd === 'number' ? activeEl.selectionEnd : null;
+        const prevWindowScrollY = window.scrollY;
+
+        appState = validation.state;
+        cloudSyncVersion = Number(nextVersion || cloudSyncVersion || 1);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        renderApp();
+
+        if (activeId) {
+          const restoredEl = document.getElementById(activeId);
+          if (restoredEl && document.activeElement !== restoredEl) {
+            restoredEl.focus({ preventScroll: true });
+            if (selStart !== null && selEnd !== null && typeof restoredEl.setSelectionRange === 'function') {
+              try { restoredEl.setSelectionRange(selStart, selEnd); } catch (_) {}
+            }
+          }
+        }
+        window.scrollTo({ top: prevWindowScrollY, behavior: 'instant' });
+
+        if (toastMessage) {
+          showToast(toastMessage, 'info');
+        }
+      } finally {
+        isApplyingRemoteUpdate = false;
+      }
+    }
+
     async function pullLatestStateFromCloud(showNotification = false) {
       if (!supabaseClient) return;
       try {
@@ -138,17 +532,22 @@
         cloudLastError = '';
 
         if (data && data.state_data && Object.keys(data.state_data).length > 0) {
+          const remoteCheck = normalizeAndValidateAppState(data.state_data, appState);
+          if (!remoteCheck.valid) {
+            cloudSyncStatus = 'error';
+            cloudLastError = 'Skema data cloud rusak';
+            updateStatusIndicators();
+            showToast('Data cloud dilewati karena skema tidak valid.', 'error');
+            return;
+          }
           const remoteVersion = Number(data.version || 1);
           if (!hasInitialCloudPullCompleted || remoteVersion > cloudSyncVersion) {
-            isApplyingRemoteUpdate = true;
-            appState = data.state_data;
-            cloudSyncVersion = remoteVersion;
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-            renderApp();
-            isApplyingRemoteUpdate = false;
-            if (showNotification) {
-              showToast(`Data terbaru dari cloud dimuat (v${remoteVersion}).`, 'info');
-            }
+            const nextState = cloudSyncTimer ? mergeAppStates(appState, remoteCheck.state) : remoteCheck.state;
+            applyRemoteStateSafely(
+              nextState,
+              remoteVersion,
+              showNotification ? `Data terbaru dari cloud dimuat (v${remoteVersion}).` : ''
+            );
           }
         } else if (!hasInitialCloudPullCompleted) {
           hasInitialCloudPullCompleted = true;
@@ -164,48 +563,72 @@
       }
     }
 
-    async function pushStateToCloudNow() {
+    async function pushStateToCloudNow(maxRetries = 3) {
       if (!supabaseClient || isApplyingRemoteUpdate) return;
       if (!hasInitialCloudPullCompleted) {
         await pullLatestStateFromCloud(false);
       }
-      try {
-        const { data: latestRow } = await supabaseClient
-          .from('kmp_sync_state')
-          .select('version')
-          .eq('id', SYNC_ROW_ID)
-          .maybeSingle();
 
-        const serverVersion = Number(latestRow?.version || cloudSyncVersion || 0);
-        const nextVersion = Math.max(cloudSyncVersion, serverVersion) + 1;
-        const actor = authSession?.nama || authSession?.username || 'Sistem';
+      const actor = authSession?.nama || authSession?.username || 'Sistem';
 
-        const { error } = await supabaseClient
-          .from('kmp_sync_state')
-          .upsert({
-            id: SYNC_ROW_ID,
-            state_data: appState,
-            version: nextVersion,
-            updated_at: new Date().toISOString(),
-            updated_by: actor
-          }, { onConflict: 'id' });
+      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+          const { data: latestRow, error: readErr } = await supabaseClient
+            .from('kmp_sync_state')
+            .select('state_data, version')
+            .eq('id', SYNC_ROW_ID)
+            .maybeSingle();
 
-        if (error) {
-          cloudSyncStatus = 'error';
-          cloudLastError = error.message;
+          if (readErr) throw readErr;
+
+          const serverVersion = Number(latestRow?.version || 0);
+          const localValidated = normalizeAndValidateAppState(appState, createInitialData());
+          let payloadState = localValidated.state;
+
+          if (latestRow?.state_data && serverVersion > cloudSyncVersion) {
+            const remoteValidated = normalizeAndValidateAppState(latestRow.state_data, payloadState);
+            if (remoteValidated.valid) {
+              payloadState = mergeAppStates(payloadState, remoteValidated.state);
+            }
+          }
+
+          const finalValidated = normalizeAndValidateAppState(payloadState, createInitialData());
+          if (!finalValidated.valid) {
+            throw new Error('Validasi skema gagal sebelum mengirim ke cloud.');
+          }
+          payloadState = finalValidated.state;
+          appState = payloadState;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+
+          const nextVersion = Math.max(cloudSyncVersion, serverVersion) + 1;
+
+          const { error: writeErr } = await supabaseClient
+            .from('kmp_sync_state')
+            .upsert({
+              id: SYNC_ROW_ID,
+              state_data: payloadState,
+              version: nextVersion,
+              updated_at: new Date().toISOString(),
+              updated_by: actor
+            }, { onConflict: 'id' });
+
+          if (writeErr) throw writeErr;
+
+          cloudSyncVersion = nextVersion;
+          cloudSyncStatus = 'synced';
+          cloudLastError = '';
           updateStatusIndicators();
-          showToast(`Gagal menyimpan ke Cloud: ${error.message}`, 'error');
           return;
+        } catch (err) {
+          if (attempt === maxRetries) {
+            cloudSyncStatus = 'error';
+            cloudLastError = err.message || 'Gagal kirim ke cloud';
+            updateStatusIndicators();
+            showToast(`Gagal menyimpan ke Cloud: ${cloudLastError}`, 'error');
+          } else {
+            await new Promise((r) => setTimeout(r, 120 * attempt));
+          }
         }
-
-        cloudSyncVersion = nextVersion;
-        cloudSyncStatus = 'synced';
-        cloudLastError = '';
-        updateStatusIndicators();
-      } catch (err) {
-        cloudSyncStatus = 'error';
-        cloudLastError = err.message || 'Gagal kirim ke cloud';
-        updateStatusIndicators();
       }
     }
 
@@ -213,6 +636,7 @@
       if (!supabaseClient || isApplyingRemoteUpdate) return;
       clearTimeout(cloudSyncTimer);
       cloudSyncTimer = setTimeout(() => {
+        cloudSyncTimer = null;
         pushStateToCloudNow();
       }, 350);
     }
@@ -234,13 +658,17 @@
             if (!row || !row.state_data) return;
             const incomingVersion = Number(row.version || 0);
             if (incomingVersion > cloudSyncVersion) {
-              isApplyingRemoteUpdate = true;
-              appState = row.state_data;
-              cloudSyncVersion = incomingVersion;
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-              renderApp();
-              showToast(`Data diperbarui real-time oleh ${row.updated_by || 'perangkat lain'}.`, 'info');
-              isApplyingRemoteUpdate = false;
+              const incomingCheck = normalizeAndValidateAppState(row.state_data, appState);
+              if (!incomingCheck.valid) {
+                console.warn('Pembaruan realtime diabaikan karena skema tidak valid:', incomingCheck.warnings);
+                return;
+              }
+              const merged = cloudSyncTimer ? mergeAppStates(appState, incomingCheck.state) : incomingCheck.state;
+              applyRemoteStateSafely(
+                merged,
+                incomingVersion,
+                `Data diperbarui real-time oleh ${row.updated_by || 'perangkat lain'} (v${incomingVersion}).`
+              );
             }
           }
         )
@@ -293,7 +721,7 @@
             alamat: 'Kp. Cipeundeuy RT 02/RW 06, Padalarang',
             noHp: '081322449901',
             email: 'rina.marlina@email.com',
-            password: 'RinaMember95!',
+            passwordHash: 'pbkdf2_sha256$100000$EZxOBe8BZtLvQKwE/x+J2g==$0jvXFmGmEFkjR4tJLhgixFWzrgYwBUvf+o278/d/4dA=',
             simpananPokokNominal: 100000,
             metodePembayaran: 'Non-Tunai (Transfer)',
             transferConfirmedLocked: true,
@@ -330,7 +758,7 @@
             alamat: 'Jl. Gedong Lima No. 41, Padalarang',
             noHp: '085795112233',
             email: 'dedi.kurniawan@email.com',
-            password: 'DediMember89!',
+            passwordHash: 'pbkdf2_sha256$100000$qG8U8njveNqKeAuW+nFB4Q==$uA9j6uvaphMtbMXsR8HX1KkDqfOoD0w7S8J1i6DK+9w=',
             simpananPokokNominal: 100000,
             metodePembayaran: 'Tunai',
             transferConfirmedLocked: false,
@@ -378,7 +806,7 @@
             tanggalKeluar: null,
             alasanKeluar: null,
             email: 'ahmad.fauzi@email.com',
-            password: 'Ahmad123!',
+            passwordHash: 'pbkdf2_sha256$100000$jLWo254YGdK5YIfpyOfpOg==$0SQSkGE6dc7q34oilxc5QobAAQBvofhSn/hZG3kQQGU=',
             passwordResetHistory: [],
             saldoPokok: 100000,
             saldoWajib: 1200000,
@@ -424,7 +852,7 @@
             tanggalKeluar: null,
             alasanKeluar: null,
             email: 'siti.aminah@email.com',
-            password: 'SitiAminah99',
+            passwordHash: 'pbkdf2_sha256$100000$c2+5Z6l4RfnU6vT6+sV7zw==$OUCfcoSlaZKYUoYH9AGUPUA9qY1WhjotgNLCgPxlwJc=',
             passwordResetHistory: [],
             saldoPokok: 100000,
             saldoWajib: 1050000,
@@ -467,7 +895,7 @@
             tanggalKeluar: '2026-05-15',
             alasanKeluar: 'Pindah domisili keluar kota',
             email: 'budi.santoso@email.com',
-            password: 'BudiS2024',
+            passwordHash: 'pbkdf2_sha256$100000$5SwK8L4FW4JayvZLrzVKow==$Vb9CpgqbGHlOjkRSVXhtgp4kJrM/9qPX2gTx0CT3H0c=',
             passwordResetHistory: [],
             saldoPokok: 100000,
             saldoWajib: 900000,
@@ -541,22 +969,8 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return createInitialData();
         const parsed = JSON.parse(raw);
-        if (!parsed.members || !Array.isArray(parsed.members)) return createInitialData();
-        if (!parsed.products) parsed.products = createInitialData().products;
-        if (!parsed.stockMovements) parsed.stockMovements = [];
-        if (!parsed.kasirSessions) parsed.kasirSessions = [];
-        if (!parsed.transactions) parsed.transactions = [];
-        if (!parsed.operationalExpenses) parsed.operationalExpenses = createInitialData().operationalExpenses;
-        if (!parsed.shuDisbursements) parsed.shuDisbursements = {};
-        if (!parsed.tutupBukuArchives) parsed.tutupBukuArchives = [];
-        if (!parsed.pendingRegistrations) parsed.pendingRegistrations = createInitialData().pendingRegistrations;
-        if (!parsed.fraudReviewStatuses) parsed.fraudReviewStatuses = {};
-        if (!parsed.fraudManualFlags) parsed.fraudManualFlags = [];
-        if (!parsed.treasuryAudits) parsed.treasuryAudits = [];
-        if (!parsed.meta) parsed.meta = { lastSavedAt: new Date().toISOString(), lastBackupAt: null, tahunBukuAktif: 2026, tanggalTutupBuku: '2026-12-31', rekeningKoperasi: 'Bank BRI 0134-01-004829-53-9 a.n. Koperasi Merah Putih Padalarang' };
-        if (!parsed.meta.tanggalTutupBuku) parsed.meta.tanggalTutupBuku = `${parsed.meta.tahunBukuAktif || 2026}-12-31`;
-        if (!parsed.meta.rekeningKoperasi) parsed.meta.rekeningKoperasi = 'Bank BRI 0134-01-004829-53-9 a.n. Koperasi Merah Putih Padalarang';
-        return parsed;
+        const validated = normalizeAndValidateAppState(parsed, createInitialData());
+        return validated.valid ? validated.state : createInitialData();
       } catch (e) {
         return createInitialData();
       }
@@ -604,10 +1018,9 @@
     let memberStatusFilter = 'Semua';
     let accountSearchQuery = '';
     let accountStatusFilter = 'Semua';
-    let showAllMemberPasswords = false;
     let fraudSeverityFilter = 'Semua';
     let fraudReviewFilter = 'Semua';
-    let revealedPasswords = {};
+    let memberSelfPasswordMode = false;
     let loanSearchQuery = '';
     let loanStatusFilter = 'Semua';
     let expandedLoanMembers = {};
@@ -765,6 +1178,162 @@
         .replace(/'/g, '&#39;');
     }
 
+    /**
+     * Keamanan Password Anggota: Hashing PBKDF2-SHA256 + Salt & Token OTP Sementara
+     */
+    const PBKDF2_ITERATIONS = 100000;
+
+    function bufferToBase64(buf) {
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) {
+        bin += String.fromCharCode(bytes[i]);
+      }
+      return btoa(bin);
+    }
+
+    function base64ToBytes(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      return bytes;
+    }
+
+    function timingSafeEqualStr(a, b) {
+      const sa = String(a ?? '');
+      const sb = String(b ?? '');
+      if (sa.length !== sb.length) return false;
+      let diff = 0;
+      for (let i = 0; i < sa.length; i++) {
+        diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+      }
+      return diff === 0;
+    }
+
+    async function hashMemberPassword(plainPassword, existingSaltB64 = null) {
+      const plain = String(plainPassword ?? '');
+      if (!window.crypto || !window.crypto.subtle) {
+        throw new Error('Browser tidak mendukung Web Crypto API untuk hashing password.');
+      }
+      const saltBytes = existingSaltB64
+        ? base64ToBytes(existingSaltB64)
+        : window.crypto.getRandomValues(new Uint8Array(16));
+      const enc = new TextEncoder();
+      const keyMaterial = await window.crypto.subtle.importKey(
+        'raw',
+        enc.encode(plain),
+        { name: 'PBKDF2' },
+        false,
+        ['deriveBits']
+      );
+      const derivedBits = await window.crypto.subtle.deriveBits(
+        {
+          name: 'PBKDF2',
+          salt: saltBytes,
+          iterations: PBKDF2_ITERATIONS,
+          hash: 'SHA-256'
+        },
+        keyMaterial,
+        256
+      );
+      const saltB64 = bufferToBase64(saltBytes);
+      const hashB64 = bufferToBase64(derivedBits);
+      return `pbkdf2_sha256$${PBKDF2_ITERATIONS}$${saltB64}$${hashB64}`;
+    }
+
+    async function verifyMemberPassword(plainPassword, storedHashOrLegacy) {
+      const stored = String(storedHashOrLegacy ?? '');
+      if (!stored) return { valid: false, needsMigration: false };
+      if (stored.startsWith('pbkdf2_sha256$')) {
+        const parts = stored.split('$');
+        if (parts.length !== 4) return { valid: false, needsMigration: false };
+        const iterations = Number(parts[1] || PBKDF2_ITERATIONS);
+        const saltBytes = base64ToBytes(parts[2]);
+        const expectedHashB64 = parts[3];
+        const enc = new TextEncoder();
+        const keyMaterial = await window.crypto.subtle.importKey(
+          'raw',
+          enc.encode(String(plainPassword ?? '')),
+          { name: 'PBKDF2' },
+          false,
+          ['deriveBits']
+        );
+        const derivedBits = await window.crypto.subtle.deriveBits(
+          {
+            name: 'PBKDF2',
+            salt: saltBytes,
+            iterations,
+            hash: 'SHA-256'
+          },
+          keyMaterial,
+          256
+        );
+        const actualHashB64 = bufferToBase64(derivedBits);
+        return {
+          valid: timingSafeEqualStr(actualHashB64, expectedHashB64),
+          needsMigration: iterations < PBKDF2_ITERATIONS
+        };
+      }
+      // Migrasi otomatis bila masih ada data lama berbentuk plaintext
+      const matchLegacy = timingSafeEqualStr(String(plainPassword ?? ''), stored);
+      return { valid: matchLegacy, needsMigration: matchLegacy };
+    }
+
+    async function migrateLegacyPlaintextPasswordsInState() {
+      if (!appState || !window.crypto || !window.crypto.subtle) return;
+      let changed = false;
+
+      for (const m of (appState.members || [])) {
+        if (m.password && !String(m.password).startsWith('pbkdf2_sha256$')) {
+          m.passwordHash = await hashMemberPassword(m.password);
+          delete m.password;
+          changed = true;
+        } else if (m.password && String(m.password).startsWith('pbkdf2_sha256$')) {
+          m.passwordHash = m.password;
+          delete m.password;
+          changed = true;
+        }
+      }
+
+      for (const r of (appState.pendingRegistrations || [])) {
+        if (r.password && !String(r.password).startsWith('pbkdf2_sha256$')) {
+          r.passwordHash = await hashMemberPassword(r.password);
+          delete r.password;
+          changed = true;
+        } else if (r.password && String(r.password).startsWith('pbkdf2_sha256$')) {
+          r.passwordHash = r.password;
+          delete r.password;
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        saveAppState();
+      }
+    }
+
+    function generateOtpResetToken() {
+      const arr = new Uint32Array(1);
+      if (window.crypto && window.crypto.getRandomValues) {
+        window.crypto.getRandomValues(arr);
+      } else {
+        arr[0] = Math.floor(Math.random() * 900000) + 100000;
+      }
+      const otp = String(100000 + (arr[0] % 900000));
+      const expiresAt = Date.now() + 15 * 60 * 1000; // Berlaku 15 menit
+      return { otp, expiresAt };
+    }
+
+    function getActiveResetTokenInfo(member) {
+      const tok = member?.resetToken;
+      if (!tok || !tok.otpHash || !tok.expiresAt) return null;
+      if (Date.now() > Number(tok.expiresAt)) return null;
+      return tok;
+    }
+
+
     function formatRupiah(amount) {
       const num = Math.round(Number(amount || 0));
       const sign = num < 0 ? '-' : '';
@@ -896,14 +1465,14 @@
       renderApp();
     }
 
-    function handleAnggotaLogin(e) {
+    async function handleAnggotaLogin(e) {
       e.preventDefault();
       const identifier = document.getElementById('login-anggota-id').value.trim();
       const password = document.getElementById('login-anggota-pass').value;
       const member = appState.members.find(
         (m) => m.nik === identifier || m.nomorAnggota.toLowerCase() === identifier.toLowerCase() || m.email.toLowerCase() === identifier.toLowerCase()
       );
-      if (!member || member.password !== password) {
+      if (!member) {
         const pending = (appState.pendingRegistrations || []).find(
           (r) => r.nik === identifier || r.email.toLowerCase() === identifier.toLowerCase()
         );
@@ -917,6 +1486,20 @@
         showToast('NIK / Nomor Anggota / Email atau Kata Sandi salah.', 'error');
         return;
       }
+
+      const storedCredential = member.passwordHash || member.password || '';
+      const check = await verifyMemberPassword(password, storedCredential);
+      if (!check.valid) {
+        showToast('NIK / Nomor Anggota / Email atau Kata Sandi salah.', 'error');
+        return;
+      }
+
+      if (check.needsMigration || member.password) {
+        member.passwordHash = await hashMemberPassword(password);
+        delete member.password;
+        saveAppState();
+      }
+
       authSession = {
         role: 'anggota',
         memberId: member.id,
@@ -925,6 +1508,65 @@
       };
       saveAuthSession();
       showToast(`Selamat datang, ${member.namaLengkap}!`, 'success');
+      renderApp();
+    }
+
+    async function handleMemberOtpResetSubmit(e) {
+      e.preventDefault();
+      const identifier = document.getElementById('otp-reset-id').value.trim();
+      const otpInput = document.getElementById('otp-reset-code').value.trim();
+      const newPass = document.getElementById('otp-reset-newpass').value;
+      const confirmPass = document.getElementById('otp-reset-confirmpass').value;
+
+      if (newPass.length < 8) {
+        showToast('Kata sandi baru minimal 8 karakter.', 'error');
+        return;
+      }
+      if (newPass !== confirmPass) {
+        showToast('Konfirmasi kata sandi baru tidak cocok.', 'error');
+        return;
+      }
+
+      const member = appState.members.find(
+        (m) => m.nik === identifier || m.nomorAnggota.toLowerCase() === identifier.toLowerCase() || m.email.toLowerCase() === identifier.toLowerCase()
+      );
+      if (!member || !member.resetToken) {
+        showToast('Kode OTP tidak ditemukan atau tidak valid untuk akun ini.', 'error');
+        return;
+      }
+      if (Date.now() > Number(member.resetToken.expiresAt || 0)) {
+        delete member.resetToken;
+        saveAppState();
+        showToast('Kode OTP sudah kedaluwarsa. Minta Pengurus menerbitkan OTP baru.', 'error');
+        return;
+      }
+
+      const otpCheck = await verifyMemberPassword(otpInput, member.resetToken.otpHash);
+      if (!otpCheck.valid) {
+        member.resetToken.attempts = Number(member.resetToken.attempts || 0) + 1;
+        if (member.resetToken.attempts >= 5) {
+          delete member.resetToken;
+          saveAppState();
+          showToast('Terlalu banyak percobaan OTP salah. Token dibatalkan demi keamanan.', 'error');
+          return;
+        }
+        saveAppState();
+        showToast(`Kode OTP salah (Sisa percobaan: ${5 - member.resetToken.attempts}x).`, 'error');
+        return;
+      }
+
+      member.passwordHash = await hashMemberPassword(newPass);
+      delete member.password;
+      delete member.resetToken;
+      if (!Array.isArray(member.passwordResetHistory)) member.passwordResetHistory = [];
+      member.passwordResetHistory.unshift({
+        waktu: new Date().toLocaleString('sv-SE').slice(0, 16).replace('T', ' '),
+        petugas: 'Mandiri via OTP Anggota'
+      });
+
+      saveAppState();
+      authViewMode = 'login';
+      showToast('Kata sandi berhasil diperbarui! Silakan login dengan kata sandi baru Anda.', 'success');
       renderApp();
     }
 
@@ -1045,7 +1687,7 @@
       showToast(`Kredensial peran ${targetRole.toUpperCase()} berhasil diperbarui di server!`, 'success');
     }
 
-    function handleSelfRegistrationSubmit(e) {
+    async function handleSelfRegistrationSubmit(e) {
       e.preventDefault();
       captureRegistrationInputsToDraft();
       const nik = sanitizeNikInput(registrationDraft.nik);
@@ -1062,11 +1704,16 @@
         showToast('NIK wajib tepat 16 digit angka.', 'error');
         return;
       }
+      if (password.length < 8) {
+        showToast('Kata sandi minimal 8 karakter demi keamanan akun.', 'error');
+        return;
+      }
       if (appState.members.some((m) => m.nik === nik)) {
         showToast('NIK ini sudah terdaftar sebagai anggota aktif/non-aktif.', 'error');
         return;
       }
 
+      const passwordHash = await hashMemberPassword(password);
       const newId = 'REG-' + Date.now();
       const record = {
         id: newId,
@@ -1083,7 +1730,7 @@
         alamat,
         noHp,
         email,
-        password,
+        passwordHash,
         simpananPokokNominal: Number(appState.ratSettings.simpananPokokDefault || 100000),
         metodePembayaran: registrationDraft.metodePembayaran || 'Tunai',
         transferConfirmedLocked: registrationDraft.metodePembayaran === 'Non-Tunai (Transfer)',
@@ -1156,8 +1803,8 @@
                   <input type="email" id="reg-email" required value="${escapeHtml(draft.email)}" oninput="updateRegDraftField('email', this.value)" placeholder="nama@email.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
                 </div>
                 <div>
-                  <label class="block font-bold mb-1">Buat Kata Sandi Akun *</label>
-                  <input type="password" id="reg-password" required value="${escapeHtml(draft.password)}" oninput="updateRegDraftField('password', this.value)" placeholder="Minimal 6 karakter" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+                  <label class="block font-bold mb-1">Buat Kata Sandi Akun (Terenkripsi) *</label>
+                  <input type="password" id="reg-password" minlength="8" required value="${escapeHtml(draft.password)}" oninput="updateRegDraftField('password', this.value)" placeholder="Minimal 8 karakter" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
                 </div>
               </div>
               <div>
@@ -1178,6 +1825,43 @@
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-extrabold text-sm cursor-pointer">
                 Kirim Pengajuan Keanggotaan
+              </button>
+            </form>
+          </div>
+        `;
+      }
+
+      if (authViewMode === 'otp-reset') {
+        return `
+          <div class="max-w-md mx-auto bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-5 text-xs">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900">Aktivasi / Reset Kata Sandi via OTP</h2>
+                <p class="text-slate-500">Masukkan 6 digit kode OTP sekali pakai dari Pengurus untuk membuat sandi baru.</p>
+              </div>
+              <button type="button" onclick="authViewMode = 'login'; renderApp();" class="px-3 py-1.5 rounded-xl border border-slate-300 font-bold cursor-pointer">
+                Batal
+              </button>
+            </div>
+            <form onsubmit="handleMemberOtpResetSubmit(event)" class="space-y-3.5">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">NIK / Nomor Anggota / Email *</label>
+                <input type="text" id="otp-reset-id" required placeholder="Contoh: KMP-0001 atau NIK" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Kode OTP 6 Digit *</label>
+                <input type="text" id="otp-reset-code" inputmode="numeric" maxlength="6" required placeholder="6 digit kode OTP" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-base font-extrabold tracking-widest" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Kata Sandi Baru (Minimal 8 Karakter) *</label>
+                <input type="password" id="otp-reset-newpass" minlength="8" required placeholder="Masukkan kata sandi baru" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Konfirmasi Kata Sandi Baru *</label>
+                <input type="password" id="otp-reset-confirmpass" minlength="8" required placeholder="Ulangi kata sandi baru" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+              </div>
+              <button type="submit" class="w-full py-3 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-extrabold text-sm cursor-pointer">
+                Verifikasi OTP &amp; Simpan Sandi Baru
               </button>
             </form>
           </div>
@@ -1231,7 +1915,12 @@
                 <input type="text" id="login-anggota-id" required autocomplete="off" placeholder="Masukkan NIK, No. Anggota, atau Email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
               </div>
               <div>
-                <label class="block font-bold text-slate-700 mb-1">Kata Sandi</label>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="font-bold text-slate-700">Kata Sandi</label>
+                  <button type="button" onclick="authViewMode = 'otp-reset'; renderApp();" class="text-[11px] font-bold text-merah-700 hover:underline cursor-pointer">
+                    Punya Kode OTP / Lupa Sandi?
+                  </button>
+                </div>
                 <input type="password" id="login-anggota-pass" required autocomplete="new-password" placeholder="Masukkan kata sandi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-extrabold text-sm cursor-pointer">
@@ -1887,154 +2576,110 @@
       `;
     }
 
-    function toggleMemberPasswordVisibility(memberId) {
-      revealedPasswords[memberId] = !revealedPasswords[memberId];
-      renderApp();
-    }
-
-    function toggleAllMemberPasswordsVisibility() {
-      showAllMemberPasswords = !showAllMemberPasswords;
-      if (!showAllMemberPasswords) {
-        revealedPasswords = {};
-      }
-      renderApp();
-    }
-
-    function generateSuggestedStrongPassword() {
-      const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-      const lower = 'abcdefghjkmnpqrstuvwxyz';
-      const digits = '23456789';
-      const symbols = '!@#$%';
-      const all = upper + lower + digits + symbols;
-      let res = '';
-      res += upper[Math.floor(Math.random() * upper.length)];
-      res += lower[Math.floor(Math.random() * lower.length)];
-      res += digits[Math.floor(Math.random() * digits.length)];
-      res += symbols[Math.floor(Math.random() * symbols.length)];
-      for (let i = 0; i < 5; i++) {
-        res += all[Math.floor(Math.random() * all.length)];
-      }
-      return res.split('').sort(() => Math.random() - 0.5).join('');
-    }
-
-    function buildDefaultMemberPassword(member) {
-      const cleanNum = String(member.nomorAnggota || '0001').replace(/\D/g, '') || '0001';
-      return `Kmp${cleanNum}!`;
-    }
-
-    function applyResetPasswordPreset(mode, memberId) {
-      const m = appState.members.find((x) => x.id === memberId);
-      const input = document.getElementById('reset-pwd-input');
-      if (!m || !input) return;
-
-      if (mode === 'default') {
-        input.value = buildDefaultMemberPassword(m);
-      } else if (mode === 'random') {
-        input.value = generateSuggestedStrongPassword();
-      } else {
-        input.value = '';
-        input.focus();
-      }
-    }
-
-    function openResetMemberPasswordModal(memberId) {
+    async function openIssueMemberOtpModal(memberId) {
       const m = appState.members.find((x) => x.id === memberId);
       if (!m) return;
-      const defaultPwd = buildDefaultMemberPassword(m);
-      const randomPwd = generateSuggestedStrongPassword();
+
+      const { otp, expiresAt } = generateOtpResetToken();
+      const otpHash = await hashMemberPassword(otp);
+      const expTimeStr = new Date(expiresAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+      m.resetToken = {
+        otpHash,
+        expiresAt,
+        issuedAt: new Date().toLocaleString('sv-SE').slice(0, 16).replace('T', ' '),
+        issuedBy: getCurrentActorName('Pengurus'),
+        attempts: 0
+      };
+      if (!Array.isArray(m.passwordResetHistory)) m.passwordResetHistory = [];
+      m.passwordResetHistory.unshift({
+        waktu: m.resetToken.issuedAt,
+        petugas: `${getCurrentActorName('Pengurus')} (Terbitkan OTP)`
+      });
+      saveAppState();
+
+      const shareMsg = [
+        `*KODE OTP RESET SANDI PORTAL ANGGOTA — KOPERASI MERAH PUTIH PADALARANG*`,
+        `Nama Anggota : ${m.namaLengkap}`,
+        `Nomor Anggota: ${m.nomorAnggota}`,
+        `Kode OTP     : *${otp}*`,
+        `Berlaku s/d  : ${expTimeStr} WIB (15 menit, sekali pakai)`,
+        `Buka halaman Login Anggota -> pilih "Punya Kode OTP / Lupa Sandi?" -> masukkan kode OTP di atas untuk mengatur kata sandi baru Anda sendiri.`
+      ].join('\n');
+      const waUrl = `https://wa.me/${normalizeWaPhone(m.noHp)}?text=${encodeURIComponent(shareMsg)}`;
 
       openModal(`
         <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
           <div>
-            <h3 class="font-bold text-base">Reset Kata Sandi Akun Anggota</h3>
+            <h3 class="font-bold text-base">Token OTP Reset Kata Sandi Anggota</h3>
             <p class="text-xs text-slate-300">${escapeHtml(m.namaLengkap)} (${escapeHtml(m.nomorAnggota)}) &bull; ${escapeHtml(m.email)}</p>
           </div>
-          <button onclick="closeModal(true)" class="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+          <button onclick="closeModal(true); renderApp();" class="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
-        <form onsubmit="submitResetMemberPassword(event, '${m.id}')" class="p-6 space-y-4 text-xs">
-          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-            <div class="flex justify-between"><span class="text-slate-500">Email Login:</span><strong class="font-mono text-slate-900">${escapeHtml(m.email)}</strong></div>
-            <div class="flex justify-between"><span class="text-slate-500">NIK Login:</span><strong class="font-mono text-slate-900">${escapeHtml(m.nik)}</strong></div>
-            <div class="flex justify-between"><span class="text-slate-500">Password Saat Ini:</span><strong class="font-mono text-merah-700">${escapeHtml(m.password)}</strong></div>
+        <div class="p-6 space-y-4 text-xs">
+          <div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-center space-y-1.5">
+            <div class="text-[11px] font-bold text-amber-900">KODE OTP SEKALI PAKAI (BERLAKU 15 MENIT)</div>
+            <div class="font-mono text-2xl font-extrabold tracking-[0.25em] text-slate-900 select-all">${otp}</div>
+            <div class="text-[11px] text-amber-800">Kedaluwarsa pukul <strong>${expTimeStr} WIB</strong>. Hanya hash token yang disimpan di database.</div>
           </div>
 
-          <div class="space-y-2">
-            <label class="block font-bold text-slate-800">Pilih Metode Reset Password:</label>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <button type="button" onclick="applyResetPasswordPreset('default', '${m.id}')"
-                class="p-2.5 rounded-xl border border-slate-300 hover:border-slate-900 bg-white text-left cursor-pointer">
-                <div class="font-extrabold text-slate-900">1. Default Standar</div>
-                <div class="font-mono text-[11px] text-slate-500 mt-0.5">${escapeHtml(defaultPwd)}</div>
-              </button>
-              <button type="button" onclick="applyResetPasswordPreset('random', '${m.id}')"
-                class="p-2.5 rounded-xl border border-blue-300 hover:border-blue-700 bg-blue-50/50 text-left cursor-pointer">
-                <div class="font-extrabold text-blue-900">2. Generate Acak</div>
-                <div class="font-mono text-[11px] text-blue-700 mt-0.5">${escapeHtml(randomPwd)}</div>
-              </button>
-              <button type="button" onclick="applyResetPasswordPreset('manual', '${m.id}')"
-                class="p-2.5 rounded-xl border border-emerald-300 hover:border-emerald-700 bg-emerald-50/50 text-left cursor-pointer">
-                <div class="font-extrabold text-emerald-900">3. Input Manual</div>
-                <div class="text-[11px] text-emerald-700 mt-0.5">Ketik sandi khusus</div>
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label class="block font-bold text-slate-800 mb-1">Kata Sandi Baru yang Akan Diterapkan *</label>
-            <input type="text" id="reset-pwd-input" required minlength="6" value="${escapeHtml(defaultPwd)}"
-              placeholder="Minimal 6 karakter"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-sm font-extrabold text-slate-900" />
-            <p class="text-[11px] text-slate-500 mt-1">Riwayat reset password akan dicatat pada log audit keamanan &amp; Anti Fraud.</p>
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1 text-[11px] text-slate-600">
+            <div class="font-bold text-slate-800">Alur Keamanan Zero-Knowledge:</div>
+            <p>1. Kata sandi lama anggota terenkripsi satu arah (PBKDF2-SHA256) dan tidak pernah ditampilkan ke siapa pun.</p>
+            <p>2. Serahkan kode OTP 6 digit ini ke anggota agar anggota membuat sandi barunya sendiri di halaman login.</p>
           </div>
 
           <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <button type="button" onclick="closeModal(true)" class="px-4 py-2 rounded-xl border border-slate-300 font-bold cursor-pointer">Batal</button>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-extrabold cursor-pointer">
-              Simpan Password Baru
+            <button type="button" onclick="copyPlainText('${otp}', 'Kode OTP')"
+              class="px-4 py-2 rounded-xl border border-slate-300 font-bold cursor-pointer inline-flex items-center gap-1.5">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin OTP
+            </button>
+            <a href="${waUrl}" target="_blank" rel="noopener"
+              class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer inline-flex items-center gap-1.5">
+              Kirim OTP via WhatsApp
+            </a>
+            <button type="button" onclick="closeModal(true); renderApp();"
+              class="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold cursor-pointer">
+              Selesai
             </button>
           </div>
-        </form>
+        </div>
       `, { closable: true, maxWidth: 'max-w-lg' });
     }
 
-    function submitResetMemberPassword(e, memberId) {
-      e.preventDefault();
+    function revokeMemberResetToken(memberId) {
       const m = appState.members.find((x) => x.id === memberId);
-      if (!m) return;
-      const newPass = document.getElementById('reset-pwd-input').value.trim();
-      if (newPass.length < 6) {
-        showToast('Kata sandi baru minimal 6 karakter.', 'error');
-        return;
-      }
-
-      const nowStr = new Date().toLocaleString('sv-SE').slice(0, 16).replace('T', ' ');
-      m.password = newPass;
-      if (!Array.isArray(m.passwordResetHistory)) m.passwordResetHistory = [];
-      m.passwordResetHistory.unshift({
-        waktu: nowStr,
-        petugas: getCurrentActorName('Pengurus')
-      });
-
-      revealedPasswords[m.id] = true;
+      if (!m || !m.resetToken) return;
+      delete m.resetToken;
       saveAppState();
-      closeModal(true);
-      showToast(`Password akun ${m.namaLengkap} berhasil di-reset menjadi "${newPass}".`, 'success');
+      showToast(`Token OTP untuk ${m.namaLengkap} dibatalkan.`, 'info');
       renderApp();
     }
 
-    function buildMemberAccountShareText(m) {
+    function buildMemberAccountInfoText(m) {
       return [
         `*INFORMASI AKUN PORTAL ANGGOTA KOPERASI MERAH PUTIH PADALARANG*`,
         `Nama Anggota : ${m.namaLengkap}`,
         `Nomor Anggota: ${m.nomorAnggota}`,
         `NIK          : ${m.nik}`,
         `Email Login  : ${m.email}`,
-        `Kata Sandi   : ${m.password}`,
-        `Silakan gunakan Email, NIK, atau Nomor Anggota beserta Kata Sandi di atas untuk masuk ke Portal Anggota.`
+        `Kata Sandi   : [Terenkripsi & Rahasia — gunakan fitur "Punya Kode OTP / Lupa Sandi?" bila lupa]`
       ].join('\n');
     }
 
-    function renderPengurusAkunPasswordSection() {
+    function refreshPartialSection(containerId, htmlContent) {
+      const el = document.getElementById(containerId);
+      if (!el) {
+        renderApp();
+        return;
+      }
+      const prevScrollTop = el.scrollTop;
+      el.innerHTML = htmlContent;
+      el.scrollTop = prevScrollTop;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderPengurusAccountsTableRowsHtml() {
       const q = accountSearchQuery.trim().toLowerCase();
       const filtered = appState.members.filter((m) => {
         const matchStatus = accountStatusFilter === 'Semua' || m.statusKeanggotaan === accountStatusFilter;
@@ -2046,34 +2691,111 @@
         return matchStatus && matchQuery;
       });
 
+      if (filtered.length === 0) {
+        return `<tr><td colspan="5" class="py-8 text-center text-slate-400">Tidak ada akun anggota yang sesuai dengan pencarian.</td></tr>`;
+      }
+
+      return filtered.map((m) => {
+        const isHashed = String(m.passwordHash || '').startsWith('pbkdf2_sha256$');
+        const activeOtp = getActiveResetTokenInfo(m);
+        const lastReset = (m.passwordResetHistory || [])[0];
+        const waText = encodeURIComponent(buildMemberAccountInfoText(m));
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-3 px-3">
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-slate-900">${escapeHtml(m.namaLengkap)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${m.statusKeanggotaan === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
+                  ${escapeHtml(m.statusKeanggotaan)}
+                </span>
+              </div>
+              <div class="font-mono text-[10px] text-slate-500 mt-0.5">${escapeHtml(m.nomorAnggota)} &bull; NIK: ${escapeHtml(m.nik)}</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="inline-flex items-center gap-1.5">
+                <span class="font-mono font-semibold text-slate-800">${escapeHtml(m.email)}</span>
+                <button type="button" onclick="copyPlainText('${escapeHtml(m.email)}', 'Email anggota')" title="Salin Email"
+                  class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+                  <i data-lucide="copy" class="w-3 h-3"></i>
+                </button>
+              </div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="space-y-1">
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${isHashed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">
+                  <i data-lucide="lock" class="w-3 h-3"></i>
+                  ${isHashed ? 'Terenkripsi PBKDF2 (Terlindungi)' : 'Perlu Migrasi Hash'}
+                </span>
+                ${activeOtp ? `
+                  <div class="flex items-center gap-1.5 text-[10px] text-amber-900 font-bold">
+                    <span>OTP Aktif s/d ${new Date(activeOtp.expiresAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
+                    <button type="button" onclick="revokeMemberResetToken('${m.id}')" class="text-merah-700 underline cursor-pointer">Cabut</button>
+                  </div>
+                ` : ''}
+              </div>
+            </td>
+            <td class="py-3 px-3">
+              ${lastReset
+                ? `<div class="font-semibold text-slate-700">${escapeHtml(lastReset.waktu)}</div><div class="text-[10px] text-slate-500">Oleh ${escapeHtml(lastReset.petugas)} (${m.passwordResetHistory.length}x)</div>`
+                : `<span class="text-[11px] text-slate-400">Belum pernah di-reset</span>`}
+            </td>
+            <td class="py-3 px-3 text-right">
+              <div class="inline-flex flex-wrap justify-end gap-1.5">
+                <button type="button" onclick="openIssueMemberOtpModal('${m.id}')"
+                  class="px-3 py-1.5 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-bold text-[10px] cursor-pointer inline-flex items-center gap-1">
+                  <i data-lucide="key-round" class="w-3 h-3"></i> Terbitkan OTP Reset
+                </button>
+                <a href="https://wa.me/${normalizeWaPhone(m.noHp)}?text=${waText}" target="_blank" rel="noopener"
+                  class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-[10px] cursor-pointer inline-flex items-center gap-1">
+                  Info ID WA
+                </a>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateAccountsPartialDom() {
+      refreshPartialSection('pengurus-accounts-tbody', renderPengurusAccountsTableRowsHtml());
+      const filterWrap = document.getElementById('pengurus-accounts-filter-btns');
+      if (filterWrap) {
+        filterWrap.innerHTML = ['Semua', 'Aktif', 'Keluar / Non-Aktif'].map((st) => `
+          <button type="button" onclick="accountStatusFilter = '${st}'; updateAccountsPartialDom();"
+            class="px-3.5 py-2 rounded-xl font-bold cursor-pointer ${accountStatusFilter === st ? 'bg-merah-700 text-white' : 'bg-slate-100 text-slate-700'}">
+            ${st}
+          </button>
+        `).join('');
+      }
+    }
+
+    function renderPengurusAkunPasswordSection() {
       const totalResetCount = appState.members.reduce((sum, m) => sum + (m.passwordResetHistory?.length || 0), 0);
 
       return `
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 text-xs">
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
-              <h3 class="font-extrabold text-slate-900 text-sm">Direktori Email, Kredensial Login &amp; Reset Password Anggota</h3>
-              <p class="text-slate-500">Pantau email terdaftar, tampilkan/salin kata sandi anggota yang lupa akun, dan lakukan reset password dengan riwayat audit otomatis.</p>
+              <h3 class="font-extrabold text-slate-900 text-sm">Keamanan Akun Anggota &amp; Penerbitan Token OTP Reset Sandi</h3>
+              <p class="text-slate-500">Kata sandi anggota disimpan terenkripsi (PBKDF2-SHA256) dan tidak dapat dilihat dalam bentuk teks mentah. Gunakan <strong>Terbitkan OTP Reset</strong> jika anggota lupa kata sandi.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold">
-                Total Reset Tercatat: ${totalResetCount}x
+              <span class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold inline-flex items-center gap-1.5">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Hashing PBKDF2-SHA256 Aktif
               </span>
-              <button type="button" onclick="toggleAllMemberPasswordsVisibility()"
-                class="px-3.5 py-2 rounded-xl border font-bold cursor-pointer inline-flex items-center gap-1.5 ${showAllMemberPasswords ? 'bg-amber-100 border-amber-300 text-amber-950' : 'bg-slate-900 border-slate-900 text-white'}">
-                <i data-lucide="${showAllMemberPasswords ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i>
-                ${showAllMemberPasswords ? 'Sembunyikan Semua Password' : 'Tampilkan Semua Password'}
-              </button>
+              <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold">
+                Riwayat Reset: ${totalResetCount}x
+              </span>
             </div>
           </div>
 
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <input type="text" value="${escapeHtml(accountSearchQuery)}" oninput="accountSearchQuery = this.value; renderApp();"
+            <input type="text" id="pengurus-account-search-input" value="${escapeHtml(accountSearchQuery)}" oninput="accountSearchQuery = this.value; updateAccountsPartialDom();"
               placeholder="Cari anggota berdasarkan Nama, Email, NIK, atau Nomor Anggota..."
               class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300" />
-            <div class="flex flex-wrap gap-1.5">
+            <div id="pengurus-accounts-filter-btns" class="flex flex-wrap gap-1.5">
               ${['Semua', 'Aktif', 'Keluar / Non-Aktif'].map((st) => `
-                <button type="button" onclick="accountStatusFilter = '${st}'; renderApp();"
+                <button type="button" onclick="accountStatusFilter = '${st}'; updateAccountsPartialDom();"
                   class="px-3.5 py-2 rounded-xl font-bold cursor-pointer ${accountStatusFilter === st ? 'bg-merah-700 text-white' : 'bg-slate-100 text-slate-700'}">
                   ${st}
                 </button>
@@ -2087,73 +2809,13 @@
                 <tr class="bg-slate-50 text-slate-500 border-b border-slate-200 text-[10px] uppercase">
                   <th class="py-3 px-3">Anggota &amp; ID Login</th>
                   <th class="py-3 px-3">Email Terdaftar</th>
-                  <th class="py-3 px-3">Kata Sandi (Password)</th>
+                  <th class="py-3 px-3">Status Keamanan Sandi</th>
                   <th class="py-3 px-3">Riwayat Reset</th>
                   <th class="py-3 px-3 text-right">Aksi Pengurus</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${filtered.length === 0 ? `
-                  <tr><td colspan="5" class="py-8 text-center text-slate-400">Tidak ada akun anggota yang sesuai dengan pencarian.</td></tr>
-                ` : filtered.map((m) => {
-                  const isShown = showAllMemberPasswords || Boolean(revealedPasswords[m.id]);
-                  const lastReset = (m.passwordResetHistory || [])[0];
-                  const waText = encodeURIComponent(buildMemberAccountShareText(m));
-                  return `
-                    <tr class="hover:bg-slate-50/70">
-                      <td class="py-3 px-3">
-                        <div class="flex items-center gap-2">
-                          <span class="font-extrabold text-slate-900">${escapeHtml(m.namaLengkap)}</span>
-                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${m.statusKeanggotaan === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
-                            ${escapeHtml(m.statusKeanggotaan)}
-                          </span>
-                        </div>
-                        <div class="font-mono text-[10px] text-slate-500 mt-0.5">${escapeHtml(m.nomorAnggota)} &bull; NIK: ${escapeHtml(m.nik)}</div>
-                      </td>
-                      <td class="py-3 px-3">
-                        <div class="inline-flex items-center gap-1.5">
-                          <span class="font-mono font-semibold text-slate-800">${escapeHtml(m.email)}</span>
-                          <button type="button" onclick="copyPlainText('${escapeHtml(m.email)}', 'Email anggota')" title="Salin Email"
-                            class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
-                            <i data-lucide="copy" class="w-3 h-3"></i>
-                          </button>
-                        </div>
-                      </td>
-                      <td class="py-3 px-3">
-                        <div class="inline-flex items-center gap-1.5">
-                          <span class="px-2.5 py-1 rounded-lg font-mono text-xs font-extrabold ${isShown ? 'bg-amber-50 text-slate-900 border border-amber-200' : 'bg-slate-100 text-slate-500'}">
-                            ${isShown ? escapeHtml(m.password) : '••••••••••••'}
-                          </span>
-                          <button type="button" onclick="toggleMemberPasswordVisibility('${m.id}')" title="${isShown ? 'Sembunyikan' : 'Tampilkan Password'}"
-                            class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
-                            <i data-lucide="${isShown ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i>
-                          </button>
-                          <button type="button" onclick="copyPlainText('${escapeHtml(m.password)}', 'Password anggota')" title="Salin Password"
-                            class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
-                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                          </button>
-                        </div>
-                      </td>
-                      <td class="py-3 px-3">
-                        ${lastReset
-                          ? `<div class="font-semibold text-slate-700">${escapeHtml(lastReset.waktu)}</div><div class="text-[10px] text-slate-500">Oleh ${escapeHtml(lastReset.petugas)} (${m.passwordResetHistory.length}x)</div>`
-                          : `<span class="text-[11px] text-slate-400">Belum pernah di-reset</span>`}
-                      </td>
-                      <td class="py-3 px-3 text-right">
-                        <div class="inline-flex flex-wrap justify-end gap-1.5">
-                          <button type="button" onclick="openResetMemberPasswordModal('${m.id}')"
-                            class="px-3 py-1.5 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-bold text-[10px] cursor-pointer inline-flex items-center gap-1">
-                            <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reset Password
-                          </button>
-                          <a href="https://wa.me/${normalizeWaPhone(m.noHp)}?text=${waText}" target="_blank" rel="noopener"
-                            class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] cursor-pointer inline-flex items-center gap-1">
-                            Kirim WA
-                          </a>
-                        </div>
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
+              <tbody id="pengurus-accounts-tbody" class="divide-y divide-slate-100">
+                ${renderPengurusAccountsTableRowsHtml()}
               </tbody>
             </table>
           </div>
@@ -2185,9 +2847,14 @@
               <label class="block font-bold mb-1">Alasan Keluar / Catatan Status (Bila Non-Aktif)</label>
               <input type="text" id="edit-member-reason" value="${escapeHtml(m.alasanKeluar || '')}" placeholder="Contoh: Mengundurkan diri / pindah domisili" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
             </div>
-            <div>
-              <label class="block font-bold mb-1">Reset Kata Sandi Anggota (Opsional)</label>
-              <input type="text" id="edit-member-newpass" placeholder="Isi kata sandi baru jika ingin mereset" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-slate-800">Reset Kata Sandi Berbasis OTP</div>
+                <div class="text-[11px] text-slate-500">Pengurus menerbitkan kode OTP 15 menit agar anggota mengatur sandinya sendiri.</div>
+              </div>
+              <button type="button" onclick="openIssueMemberOtpModal('${m.id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white font-bold shrink-0 cursor-pointer">
+                Terbitkan OTP
+              </button>
             </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer">
               Simpan Perubahan Anggota
@@ -2214,7 +2881,7 @@
       if (!m) return;
       const status = document.getElementById('edit-member-status').value;
       const reason = document.getElementById('edit-member-reason').value.trim();
-      const newPass = document.getElementById('edit-member-newpass').value.trim();
+
 
       m.statusKeanggotaan = status;
       if (status !== 'Aktif') {
@@ -2225,14 +2892,7 @@
         m.alasanKeluar = null;
       }
 
-      if (newPass) {
-        m.password = newPass;
-        if (!Array.isArray(m.passwordResetHistory)) m.passwordResetHistory = [];
-        m.passwordResetHistory.unshift({
-          waktu: new Date().toLocaleString('sv-SE').slice(0, 16).replace('T', ' '),
-          petugas: getCurrentActorName('Pengurus')
-        });
-      }
+
 
       saveAppState();
       closeModal(true);
@@ -2256,7 +2916,7 @@
       renderApp();
     }
 
-    function renderPengurusMembersSection() {
+    function renderMembersTableRowsHtml() {
       const q = memberSearchQuery.trim().toLowerCase();
       const filtered = appState.members.filter((m) => {
         const matchStatus = memberStatusFilter === 'Semua' || m.statusKeanggotaan === memberStatusFilter;
@@ -2267,15 +2927,67 @@
         return matchStatus && matchQ;
       });
 
+      if (filtered.length === 0) {
+        return `<tr><td colspan="6" class="py-8 text-center text-slate-400">Tidak ada data anggota yang cocok.</td></tr>`;
+      }
+
+      return filtered.map((m) => {
+        const totalSimp = Number(m.saldoPokok || 0) + Number(m.saldoWajib || 0) + Number(m.saldoSukarela || 0);
+        const shuSt = evaluateMemberShuStatus(m);
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-3 px-3">
+              <div class="font-extrabold text-slate-900">${escapeHtml(m.namaLengkap)}</div>
+              <div class="font-mono text-[10px] text-slate-500">${escapeHtml(m.nomorAnggota)} &bull; NIK ${escapeHtml(m.nik)}</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="font-semibold">${escapeHtml(m.noHp)}</div>
+              <div class="text-[10px] text-slate-500 max-w-xs truncate">${escapeHtml(m.alamat)}</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="font-extrabold text-slate-900">${formatRupiah(totalSimp)}</div>
+              <div class="text-[10px] text-slate-500">P:${formatRupiah(m.saldoPokok)} | W:${formatRupiah(m.saldoWajib)} | S:${formatRupiah(m.saldoSukarela)}</div>
+            </td>
+            <td class="py-3 px-3 font-bold text-emerald-700">${formatRupiah(m.belanjaPeriodeShuIni)}</td>
+            <td class="py-3 px-3">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${m.statusKeanggotaan === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
+                ${escapeHtml(m.statusKeanggotaan)}
+              </span>
+              <div class="text-[10px] mt-0.5 ${shuSt.isDibekukan ? 'text-merah-700 font-bold' : 'text-slate-500'}">SHU: ${escapeHtml(shuSt.statusLabel)}</div>
+            </td>
+            <td class="py-3 px-3 text-right">
+              <button type="button" onclick="openManageMemberModal('${m.id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-[10px] cursor-pointer">
+                Kelola / Hapus
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateMembersPartialDom() {
+      refreshPartialSection('pengurus-members-tbody', renderMembersTableRowsHtml());
+      const filterWrap = document.getElementById('pengurus-members-filter-btns');
+      if (filterWrap) {
+        filterWrap.innerHTML = ['Semua', 'Aktif', 'Keluar / Non-Aktif'].map((st) => `
+          <button type="button" onclick="memberStatusFilter = '${st}'; updateMembersPartialDom();"
+            class="px-3.5 py-2 rounded-xl font-bold cursor-pointer ${memberStatusFilter === st ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">
+            ${st}
+          </button>
+        `).join('');
+      }
+    }
+
+    function renderPengurusMembersSection() {
       return `
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 text-xs">
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <input type="text" value="${escapeHtml(memberSearchQuery)}" oninput="memberSearchQuery = this.value; renderApp();"
+            <input type="text" id="pengurus-member-search-input" value="${escapeHtml(memberSearchQuery)}" oninput="memberSearchQuery = this.value; updateMembersPartialDom();"
               placeholder="Cari anggota berdasarkan Nama, NIK, atau Nomor Anggota (KMP-...)..."
               class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300" />
-            <div class="flex flex-wrap gap-1.5">
+            <div id="pengurus-members-filter-btns" class="flex flex-wrap gap-1.5">
               ${['Semua', 'Aktif', 'Keluar / Non-Aktif'].map((st) => `
-                <button type="button" onclick="memberStatusFilter = '${st}'; renderApp();"
+                <button type="button" onclick="memberStatusFilter = '${st}'; updateMembersPartialDom();"
                   class="px-3.5 py-2 rounded-xl font-bold cursor-pointer ${memberStatusFilter === st ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">
                   ${st}
                 </button>
@@ -2295,39 +3007,8 @@
                   <th class="py-3 px-3 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${filtered.map((m) => {
-                  const totalSimp = Number(m.saldoPokok || 0) + Number(m.saldoWajib || 0) + Number(m.saldoSukarela || 0);
-                  const shuSt = evaluateMemberShuStatus(m);
-                  return `
-                    <tr class="hover:bg-slate-50/70">
-                      <td class="py-3 px-3">
-                        <div class="font-extrabold text-slate-900">${escapeHtml(m.namaLengkap)}</div>
-                        <div class="font-mono text-[10px] text-slate-500">${escapeHtml(m.nomorAnggota)} &bull; NIK ${escapeHtml(m.nik)}</div>
-                      </td>
-                      <td class="py-3 px-3">
-                        <div class="font-semibold">${escapeHtml(m.noHp)}</div>
-                        <div class="text-[10px] text-slate-500 max-w-xs truncate">${escapeHtml(m.alamat)}</div>
-                      </td>
-                      <td class="py-3 px-3">
-                        <div class="font-extrabold text-slate-900">${formatRupiah(totalSimp)}</div>
-                        <div class="text-[10px] text-slate-500">P:${formatRupiah(m.saldoPokok)} | W:${formatRupiah(m.saldoWajib)} | S:${formatRupiah(m.saldoSukarela)}</div>
-                      </td>
-                      <td class="py-3 px-3 font-bold text-emerald-700">${formatRupiah(m.belanjaPeriodeShuIni)}</td>
-                      <td class="py-3 px-3">
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${m.statusKeanggotaan === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
-                          ${escapeHtml(m.statusKeanggotaan)}
-                        </span>
-                        <div class="text-[10px] mt-0.5 ${shuSt.isDibekukan ? 'text-merah-700 font-bold' : 'text-slate-500'}">SHU: ${escapeHtml(shuSt.statusLabel)}</div>
-                      </td>
-                      <td class="py-3 px-3 text-right">
-                        <button type="button" onclick="openManageMemberModal('${m.id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-[10px] cursor-pointer">
-                          Kelola / Hapus
-                        </button>
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
+              <tbody id="pengurus-members-tbody" class="divide-y divide-slate-100">
+                ${renderMembersTableRowsHtml()}
               </tbody>
             </table>
           </div>
@@ -2357,7 +3038,7 @@
         tanggalKeluar: null,
         alasanKeluar: null,
         email: reg.email,
-        password: reg.password,
+        passwordHash: reg.passwordHash || '',
         passwordResetHistory: [],
         saldoPokok: Number(reg.simpananPokokNominal || 100000),
         saldoWajib: 0,
@@ -3309,13 +3990,40 @@
       renderApp();
     }
 
-    function renderManajerOutgoingGoodsSection() {
+    function getFilteredOutgoingMovements() {
       const dateFilter = manajerOutgoingDateFilter.trim();
-      const outgoingList = (appState.stockMovements || []).filter((m) => {
+      return (appState.stockMovements || []).filter((m) => {
         const isOut = Number(m.qtyDelta || 0) < 0;
         const matchDate = !dateFilter || String(m.tanggal || '').startsWith(dateFilter);
         return isOut && matchDate;
       });
+    }
+
+    function renderOutgoingGoodsRowsHtml(outgoingList) {
+      if (outgoingList.length === 0) {
+        return `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada data barang keluar.</td></tr>`;
+      }
+      return outgoingList.map((m) => `
+        <tr>
+          <td class="py-2.5 px-3 font-mono text-[11px]">${escapeHtml(m.tanggal)}</td>
+          <td class="py-2.5 px-3 font-bold text-slate-900">${escapeHtml(m.namaProduk)}</td>
+          <td class="py-2.5 px-3">${escapeHtml(m.tipe)}</td>
+          <td class="py-2.5 px-3 font-extrabold text-merah-700">${Number(m.qtyDelta || 0)}</td>
+          <td class="py-2.5 px-3 font-bold">${Number(m.stokAkhir || 0)}</td>
+          <td class="py-2.5 px-3 text-slate-600">${escapeHtml(m.petugas)} &bull; ${escapeHtml(m.catatan)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function updateOutgoingGoodsPartialDom() {
+      const outgoingList = getFilteredOutgoingMovements();
+      const countEl = document.getElementById('manajer-outgoing-count');
+      if (countEl) countEl.textContent = String(outgoingList.length);
+      refreshPartialSection('manajer-outgoing-tbody', renderOutgoingGoodsRowsHtml(outgoingList));
+    }
+
+    function renderManajerOutgoingGoodsSection() {
+      const outgoingList = getFilteredOutgoingMovements();
 
       return `
         <div class="space-y-4 text-xs">
@@ -3357,8 +4065,8 @@
 
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="font-extrabold text-slate-900 text-sm">Riwayat Barang Keluar (${outgoingList.length})</div>
-              <input type="date" value="${escapeHtml(manajerOutgoingDateFilter)}" onchange="manajerOutgoingDateFilter = this.value; renderApp();" class="px-3 py-1.5 rounded-xl border border-slate-300" />
+              <div class="font-extrabold text-slate-900 text-sm">Riwayat Barang Keluar (<span id="manajer-outgoing-count">${outgoingList.length}</span>)</div>
+              <input type="date" id="manajer-outgoing-date-input" value="${escapeHtml(manajerOutgoingDateFilter)}" onchange="manajerOutgoingDateFilter = this.value; updateOutgoingGoodsPartialDom();" class="px-3 py-1.5 rounded-xl border border-slate-300" />
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
@@ -3372,19 +4080,8 @@
                     <th class="py-2.5 px-3">Petugas &amp; Catatan</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${outgoingList.length === 0 ? `
-                    <tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada data barang keluar.</td></tr>
-                  ` : outgoingList.map((m) => `
-                    <tr>
-                      <td class="py-2.5 px-3 font-mono text-[11px]">${escapeHtml(m.tanggal)}</td>
-                      <td class="py-2.5 px-3 font-bold text-slate-900">${escapeHtml(m.namaProduk)}</td>
-                      <td class="py-2.5 px-3">${escapeHtml(m.tipe)}</td>
-                      <td class="py-2.5 px-3 font-extrabold text-merah-700">${Number(m.qtyDelta || 0)}</td>
-                      <td class="py-2.5 px-3 font-bold">${Number(m.stokAkhir || 0)}</td>
-                      <td class="py-2.5 px-3 text-slate-600">${escapeHtml(m.petugas)} &bull; ${escapeHtml(m.catatan)}</td>
-                    </tr>
-                  `).join('')}
+                <tbody id="manajer-outgoing-tbody" class="divide-y divide-slate-100">
+                  ${renderOutgoingGoodsRowsHtml(outgoingList)}
                 </tbody>
               </table>
             </div>
@@ -3651,7 +4348,7 @@
       renderApp();
     }
 
-    function renderPengurusLoansSection() {
+    function renderPengurusLoansListHtml() {
       const q = loanSearchQuery.trim().toLowerCase();
       const filteredMembers = (appState.members || []).filter((m) => {
         if (!q) return true;
@@ -3662,15 +4359,109 @@
         );
       });
 
+      const itemsHtml = filteredMembers.map((m) => {
+        const loans = m.loans || [];
+        const hasMandet = loans.some((l) => (l.installments || []).some((c) => classifyInstallmentStatus(c).code === 'MANDET'));
+        const hasTolerance = loans.some((l) => (l.installments || []).some((c) => classifyInstallmentStatus(c).code === 'TOLERANSI'));
+        const allPaid = loans.length > 0 && loans.every((l) => (l.installments || []).every((c) => c.status === 'Lunas'));
+
+        if (loanStatusFilter === 'Mandet' && !hasMandet) return '';
+        if (loanStatusFilter === 'Toleransi' && !hasTolerance) return '';
+        if (loanStatusFilter === 'Lunas' && !allPaid) return '';
+
+        const isExpanded = Boolean(expandedLoanMembers[m.id]);
+        const totalPokok = loans.reduce((sum, l) => sum + Number(l.pokokPinjaman || 0), 0);
+
+        return `
+          <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="font-extrabold text-sm text-slate-900">${escapeHtml(m.namaLengkap)} <span class="font-mono text-xs text-slate-500">(${escapeHtml(m.nomorAnggota)})</span></div>
+                <div class="text-[11px] text-slate-500">Jumlah Pinjaman: ${loans.length} &bull; Total Pokok: <strong>${formatRupiah(totalPokok)}</strong></div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="openDepositModal('${m.id}')" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-bold cursor-pointer">+/- Simpanan</button>
+                <button type="button" onclick="openAddLoanModal('${m.id}')" class="px-3 py-1.5 rounded-xl bg-merah-700 text-white font-bold cursor-pointer">+ Pinjaman Baru</button>
+                <button type="button" onclick="expandedLoanMembers['${m.id}'] = !expandedLoanMembers['${m.id}']; updateLoansPartialDom();" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer">
+                  ${isExpanded ? 'Tutup Jadwal' : 'Detail Cicilan'}
+                </button>
+              </div>
+            </div>
+
+            ${isExpanded ? (loans.length === 0 ? `
+              <div class="p-3 rounded-xl bg-white border border-slate-200 text-slate-400">Anggota ini belum memiliki pinjaman aktif.</div>
+            ` : loans.map((loan) => `
+              <div class="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="font-bold text-slate-900">${escapeHtml(loan.id)} &bull; Cair: ${escapeHtml(loan.tanggalCair)} &bull; Pokok: ${formatRupiah(loan.pokokPinjaman)} (${escapeHtml(loan.skemaBunga)} ${loan.bungaPersen}%/bln)</div>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse text-[11px]">
+                    <thead>
+                      <tr class="text-slate-500 border-b border-slate-100">
+                        <th class="py-1.5 px-2">Ke-#</th>
+                        <th class="py-1.5 px-2">Jatuh Tempo</th>
+                        <th class="py-1.5 px-2">Nominal</th>
+                        <th class="py-1.5 px-2">Status</th>
+                        <th class="py-1.5 px-2 text-right">Pembayaran</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${(loan.installments || []).map((inst) => {
+                        const cls = classifyInstallmentStatus(inst);
+                        return `
+                          <tr>
+                            <td class="py-1.5 px-2 font-mono font-bold">#${inst.nomor}</td>
+                            <td class="py-1.5 px-2 font-mono">${escapeHtml(inst.jatuhTempo)}</td>
+                            <td class="py-1.5 px-2 font-bold">${formatRupiah(inst.nominal)}</td>
+                            <td class="py-1.5 px-2">
+                              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${cls.code === 'LUNAS' ? 'bg-emerald-100 text-emerald-800' : cls.code === 'MANDET' ? 'bg-merah-100 text-merah-800' : cls.code === 'TOLERANSI' ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700'}">
+                                ${escapeHtml(cls.label)}
+                              </span>
+                            </td>
+                            <td class="py-1.5 px-2 text-right">
+                              ${inst.status === 'Lunas'
+                                ? `<span class="text-emerald-700 font-bold">Lunas (${escapeHtml(inst.tanggalBayar || '-')})</span>`
+                                : `<button type="button" onclick="payLoanInstallment('${m.id}', '${loan.id}', ${inst.nomor}, 'Tunai')" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] cursor-pointer">Bayar Lunas</button>`}
+                            </td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            `).join('')) : ''}
+          </div>
+        `;
+      }).join('');
+
+      return itemsHtml.trim() || `<div class="p-8 text-center text-slate-400 border border-dashed border-slate-200 rounded-2xl">Tidak ada data simpanan/pinjaman yang sesuai filter.</div>`;
+    }
+
+    function updateLoansPartialDom() {
+      refreshPartialSection('pengurus-loans-list', renderPengurusLoansListHtml());
+      const filterWrap = document.getElementById('pengurus-loans-filter-btns');
+      if (filterWrap) {
+        filterWrap.innerHTML = ['Semua', 'Mandet', 'Toleransi', 'Lunas'].map((st) => `
+          <button type="button" onclick="loanStatusFilter = '${st}'; updateLoansPartialDom();"
+            class="px-3.5 py-2 rounded-xl font-bold cursor-pointer ${loanStatusFilter === st ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">
+            ${st}
+          </button>
+        `).join('');
+      }
+    }
+
+    function renderPengurusLoansSection() {
       return `
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 text-xs">
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <input type="text" value="${escapeHtml(loanSearchQuery)}" oninput="loanSearchQuery = this.value; renderApp();"
+            <input type="text" id="pengurus-loan-search-input" value="${escapeHtml(loanSearchQuery)}" oninput="loanSearchQuery = this.value; updateLoansPartialDom();"
               placeholder="Cari anggota pinjaman berdasarkan Nama, No. Anggota, atau NIK..."
               class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300" />
-            <div class="flex flex-wrap gap-1.5">
+            <div id="pengurus-loans-filter-btns" class="flex flex-wrap gap-1.5">
               ${['Semua', 'Mandet', 'Toleransi', 'Lunas'].map((st) => `
-                <button type="button" onclick="loanStatusFilter = '${st}'; renderApp();"
+                <button type="button" onclick="loanStatusFilter = '${st}'; updateLoansPartialDom();"
                   class="px-3.5 py-2 rounded-xl font-bold cursor-pointer ${loanStatusFilter === st ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">
                   ${st}
                 </button>
@@ -3678,83 +4469,8 @@
             </div>
           </div>
 
-          <div class="space-y-3">
-            ${filteredMembers.map((m) => {
-              const loans = m.loans || [];
-              const hasMandet = loans.some((l) => (l.installments || []).some((c) => classifyInstallmentStatus(c).code === 'MANDET'));
-              const hasTolerance = loans.some((l) => (l.installments || []).some((c) => classifyInstallmentStatus(c).code === 'TOLERANSI'));
-              const allPaid = loans.length > 0 && loans.every((l) => (l.installments || []).every((c) => c.status === 'Lunas'));
-
-              if (loanStatusFilter === 'Mandet' && !hasMandet) return '';
-              if (loanStatusFilter === 'Toleransi' && !hasTolerance) return '';
-              if (loanStatusFilter === 'Lunas' && !allPaid) return '';
-
-              const isExpanded = Boolean(expandedLoanMembers[m.id]);
-              const totalPokok = loans.reduce((sum, l) => sum + Number(l.pokokPinjaman || 0), 0);
-
-              return `
-                <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div class="font-extrabold text-sm text-slate-900">${escapeHtml(m.namaLengkap)} <span class="font-mono text-xs text-slate-500">(${escapeHtml(m.nomorAnggota)})</span></div>
-                      <div class="text-[11px] text-slate-500">Jumlah Pinjaman: ${loans.length} &bull; Total Pokok: <strong>${formatRupiah(totalPokok)}</strong></div>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                      <button type="button" onclick="openDepositModal('${m.id}')" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-bold cursor-pointer">+/- Simpanan</button>
-                      <button type="button" onclick="openAddLoanModal('${m.id}')" class="px-3 py-1.5 rounded-xl bg-merah-700 text-white font-bold cursor-pointer">+ Pinjaman Baru</button>
-                      <button type="button" onclick="expandedLoanMembers['${m.id}'] = !expandedLoanMembers['${m.id}']; renderApp();" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer">
-                        ${isExpanded ? 'Tutup Jadwal' : 'Detail Cicilan'}
-                      </button>
-                    </div>
-                  </div>
-
-                  ${isExpanded ? (loans.length === 0 ? `
-                    <div class="p-3 rounded-xl bg-white border border-slate-200 text-slate-400">Anggota ini belum memiliki pinjaman aktif.</div>
-                  ` : loans.map((loan) => `
-                    <div class="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2">
-                      <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="font-bold text-slate-900">${escapeHtml(loan.id)} &bull; Cair: ${escapeHtml(loan.tanggalCair)} &bull; Pokok: ${formatRupiah(loan.pokokPinjaman)} (${escapeHtml(loan.skemaBunga)} ${loan.bungaPersen}%/bln)</div>
-                      </div>
-                      <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse text-[11px]">
-                          <thead>
-                            <tr class="text-slate-500 border-b border-slate-100">
-                              <th class="py-1.5 px-2">Ke-#</th>
-                              <th class="py-1.5 px-2">Jatuh Tempo</th>
-                              <th class="py-1.5 px-2">Nominal</th>
-                              <th class="py-1.5 px-2">Status</th>
-                              <th class="py-1.5 px-2 text-right">Pembayaran</th>
-                            </tr>
-                          </thead>
-                          <tbody class="divide-y divide-slate-100">
-                            ${(loan.installments || []).map((inst) => {
-                              const cls = classifyInstallmentStatus(inst);
-                              return `
-                                <tr>
-                                  <td class="py-1.5 px-2 font-mono font-bold">#${inst.nomor}</td>
-                                  <td class="py-1.5 px-2 font-mono">${escapeHtml(inst.jatuhTempo)}</td>
-                                  <td class="py-1.5 px-2 font-bold">${formatRupiah(inst.nominal)}</td>
-                                  <td class="py-1.5 px-2">
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${cls.code === 'LUNAS' ? 'bg-emerald-100 text-emerald-800' : cls.code === 'MANDET' ? 'bg-merah-100 text-merah-800' : cls.code === 'TOLERANSI' ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700'}">
-                                      ${escapeHtml(cls.label)}
-                                    </span>
-                                  </td>
-                                  <td class="py-1.5 px-2 text-right">
-                                    ${inst.status === 'Lunas'
-                                      ? `<span class="text-emerald-700 font-bold">Lunas (${escapeHtml(inst.tanggalBayar || '-')})</span>`
-                                      : `<button type="button" onclick="payLoanInstallment('${m.id}', '${loan.id}', ${inst.nomor}, 'Tunai')" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] cursor-pointer">Bayar Lunas</button>`}
-                                  </td>
-                                </tr>
-                              `;
-                            }).join('')}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  `).join('')) : ''}
-                </div>
-              `;
-            }).join('')}
+          <div id="pengurus-loans-list" class="space-y-3">
+            ${renderPengurusLoansListHtml()}
           </div>
         </div>
       `;
@@ -4062,30 +4778,72 @@
       `;
     }
 
-    function renderPengurusShiftHistorySection() {
-      const list = (appState.kasirSessions || []).filter((s) => {
+    function getFilteredKasirSessions() {
+      return (appState.kasirSessions || []).filter((s) => {
         const matchDate = !shiftHistoryFilterDate || String(s.waktuMulai || '').startsWith(shiftHistoryFilterDate);
         const matchShift = shiftHistoryFilterShift === 'Semua' || s.shift === shiftHistoryFilterShift;
         const matchKasir = !shiftHistoryFilterKasir.trim() || String(s.namaKasir || '').toLowerCase().includes(shiftHistoryFilterKasir.trim().toLowerCase());
         return matchDate && matchShift && matchKasir;
       });
+    }
+
+    function renderShiftHistoryRowsHtml(list) {
+      if (list.length === 0) {
+        return `<tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada riwayat sesi shift kasir yang cocok.</td></tr>`;
+      }
+      return list.map((s) => `
+        <tr>
+          <td class="py-2.5 px-3">
+            <div class="font-extrabold text-slate-900">${escapeHtml(s.shift)} &bull; ${escapeHtml(s.namaKasir)}</div>
+            <div class="font-mono text-[10px] text-slate-500">${escapeHtml(s.id)} &bull; Modal: ${formatRupiah(s.modalAwal)}</div>
+          </td>
+          <td class="py-2.5 px-3 text-[11px]">
+            <div>Mulai: ${escapeHtml(s.waktuMulai)}</div>
+            <div class="text-slate-500">Tutup: ${escapeHtml(s.waktuSelesai || '-')}</div>
+          </td>
+          <td class="py-2.5 px-3">
+            <div class="font-extrabold text-slate-900">${formatRupiah(s.totalOmsetTransaksi)} (${Number(s.jumlahTransaksi || 0)} trx)</div>
+            <div class="text-[10px] text-slate-500">Tunai: ${formatRupiah(s.omsetTunaiSistem)} &bull; Non-Tunai: ${formatRupiah(s.omsetNonTunaiSistem)}</div>
+          </td>
+          <td class="py-2.5 px-3">
+            ${s.uangFisikAktual !== null && s.uangFisikAktual !== undefined ? `
+              <div class="font-bold">Fisik: ${formatRupiah(s.uangFisikAktual)}</div>
+              <div class="text-[10px] font-extrabold ${Number(s.selisihOmset || 0) < 0 ? 'text-merah-700' : 'text-emerald-700'}">Selisih: ${formatRupiah(s.selisihOmset || 0)}</div>
+            ` : `<span class="text-slate-400">-</span>`}
+          </td>
+          <td class="py-2.5 px-3">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'Sudah Tutup Shift' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${escapeHtml(s.status)}</span>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function updateShiftHistoryPartialDom() {
+      const list = getFilteredKasirSessions();
+      const countEl = document.getElementById('pengurus-shift-history-count');
+      if (countEl) countEl.textContent = String(list.length);
+      refreshPartialSection('pengurus-shift-history-tbody', renderShiftHistoryRowsHtml(list));
+    }
+
+    function renderPengurusShiftHistorySection() {
+      const list = getFilteredKasirSessions();
 
       return `
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 text-xs">
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h3 class="font-extrabold text-slate-900 text-sm">Riwayat Sesi &amp; Tutup Shift Kasir (${list.length})</h3>
+              <h3 class="font-extrabold text-slate-900 text-sm">Riwayat Sesi &amp; Tutup Shift Kasir (<span id="pengurus-shift-history-count">${list.length}</span>)</h3>
               <p class="text-slate-500">Audit omset tunai/non-tunai, modal awal, kas fisik laci, serta selisih per shift.</p>
             </div>
             <div class="flex flex-wrap gap-2">
-              <input type="date" value="${escapeHtml(shiftHistoryFilterDate)}" onchange="shiftHistoryFilterDate = this.value; renderApp();" class="px-3 py-1.5 rounded-xl border border-slate-300" />
-              <select onchange="shiftHistoryFilterShift = this.value; renderApp();" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-bold">
+              <input type="date" id="pengurus-shift-filter-date" value="${escapeHtml(shiftHistoryFilterDate)}" onchange="shiftHistoryFilterDate = this.value; updateShiftHistoryPartialDom();" class="px-3 py-1.5 rounded-xl border border-slate-300" />
+              <select id="pengurus-shift-filter-slot" onchange="shiftHistoryFilterShift = this.value; updateShiftHistoryPartialDom();" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-bold">
                 <option value="Semua" ${shiftHistoryFilterShift === 'Semua' ? 'selected' : ''}>Semua Shift</option>
                 <option value="Shift 1" ${shiftHistoryFilterShift === 'Shift 1' ? 'selected' : ''}>Shift 1</option>
                 <option value="Shift 2" ${shiftHistoryFilterShift === 'Shift 2' ? 'selected' : ''}>Shift 2</option>
                 <option value="Shift 3" ${shiftHistoryFilterShift === 'Shift 3' ? 'selected' : ''}>Shift 3</option>
               </select>
-              <input type="text" value="${escapeHtml(shiftHistoryFilterKasir)}" oninput="shiftHistoryFilterKasir = this.value; renderApp();" placeholder="Nama kasir..." class="px-3 py-1.5 rounded-xl border border-slate-300" />
+              <input type="text" id="pengurus-shift-filter-kasir" value="${escapeHtml(shiftHistoryFilterKasir)}" oninput="shiftHistoryFilterKasir = this.value; updateShiftHistoryPartialDom();" placeholder="Nama kasir..." class="px-3 py-1.5 rounded-xl border border-slate-300" />
             </div>
           </div>
 
@@ -4100,34 +4858,8 @@
                   <th class="py-2.5 px-3">Status</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${list.length === 0 ? `
-                  <tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada riwayat sesi shift kasir.</td></tr>
-                ` : list.map((s) => `
-                  <tr>
-                    <td class="py-2.5 px-3">
-                      <div class="font-extrabold text-slate-900">${escapeHtml(s.shift)} &bull; ${escapeHtml(s.namaKasir)}</div>
-                      <div class="font-mono text-[10px] text-slate-500">${escapeHtml(s.id)} &bull; Modal: ${formatRupiah(s.modalAwal)}</div>
-                    </td>
-                    <td class="py-2.5 px-3 text-[11px]">
-                      <div>Mulai: ${escapeHtml(s.waktuMulai)}</div>
-                      <div class="text-slate-500">Tutup: ${escapeHtml(s.waktuSelesai || '-')}</div>
-                    </td>
-                    <td class="py-2.5 px-3">
-                      <div class="font-extrabold text-slate-900">${formatRupiah(s.totalOmsetTransaksi)} (${Number(s.jumlahTransaksi || 0)} trx)</div>
-                      <div class="text-[10px] text-slate-500">Tunai: ${formatRupiah(s.omsetTunaiSistem)} &bull; Non-Tunai: ${formatRupiah(s.omsetNonTunaiSistem)}</div>
-                    </td>
-                    <td class="py-2.5 px-3">
-                      ${s.uangFisikAktual !== null && s.uangFisikAktual !== undefined ? `
-                        <div class="font-bold">Fisik: ${formatRupiah(s.uangFisikAktual)}</div>
-                        <div class="text-[10px] font-extrabold ${Number(s.selisihOmset || 0) < 0 ? 'text-merah-700' : 'text-emerald-700'}">Selisih: ${formatRupiah(s.selisihOmset || 0)}</div>
-                      ` : `<span class="text-slate-400">-</span>`}
-                    </td>
-                    <td class="py-2.5 px-3">
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'Sudah Tutup Shift' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${escapeHtml(s.status)}</span>
-                    </td>
-                  </tr>
-                `).join('')}
+              <tbody id="pengurus-shift-history-tbody" class="divide-y divide-slate-100">
+                ${renderShiftHistoryRowsHtml(list)}
               </tbody>
             </table>
           </div>
@@ -4212,14 +4944,59 @@
       return alerts;
     }
 
-    function renderPengurusAntiFraudSection() {
-      const allAlerts = collectFraudAlerts();
+    function renderAntiFraudAlertsListHtml(allAlerts) {
       const filtered = allAlerts.filter((a) => {
         const rev = getFraudReviewStatus(a.id);
         const matchSev = fraudSeverityFilter === 'Semua' || a.severity === fraudSeverityFilter;
         const matchRev = fraudReviewFilter === 'Semua' || rev === fraudReviewFilter;
         return matchSev && matchRev;
       });
+
+      if (filtered.length === 0) {
+        return `<div class="p-8 text-center text-slate-400 border border-dashed border-slate-200 rounded-2xl">Tidak ada anomali atau temuan fraud yang cocok dengan filter saat ini.</div>`;
+      }
+
+      return `
+        <div class="space-y-3">
+          ${filtered.map((a) => {
+            const rev = getFraudReviewStatus(a.id);
+            const badgeCls = a.severity === 'Tinggi'
+              ? 'bg-merah-100 text-merah-800'
+              : a.severity === 'Sedang'
+                ? 'bg-amber-100 text-amber-900'
+                : 'bg-slate-200 text-slate-700';
+            return `
+              <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${badgeCls}">Risiko ${escapeHtml(a.severity)}</span>
+                    <span class="font-bold text-slate-600">${escapeHtml(a.kategori)}</span>
+                    <span class="font-mono text-[10px] text-slate-400">${escapeHtml(a.waktu || '')}</span>
+                  </div>
+                  <div class="font-extrabold text-sm text-slate-900">${escapeHtml(a.judul)}</div>
+                  <div class="text-slate-600">${escapeHtml(a.detail)}</div>
+                </div>
+                <div class="shrink-0">
+                  <select onchange="setFraudReviewStatus('${escapeHtml(a.id)}', this.value)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+                    <option value="Belum Ditinjau" ${rev === 'Belum Ditinjau' ? 'selected' : ''}>Belum Ditinjau</option>
+                    <option value="Sedang Diinvestigasi" ${rev === 'Sedang Diinvestigasi' ? 'selected' : ''}>Sedang Diinvestigasi</option>
+                    <option value="Selesai / Klarifikasi Valid" ${rev === 'Selesai / Klarifikasi Valid' ? 'selected' : ''}>Selesai / Klarifikasi Valid</option>
+                  </select>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function updateAntiFraudPartialDom() {
+      const allAlerts = collectFraudAlerts();
+      refreshPartialSection('pengurus-antifraud-list', renderAntiFraudAlertsListHtml(allAlerts));
+    }
+
+    function renderPengurusAntiFraudSection() {
+      const allAlerts = collectFraudAlerts();
 
       return `
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 text-xs">
@@ -4229,13 +5006,13 @@
               <p class="text-slate-500">Pemantauan otomatis selisih laci kasir, selisih brankas pengurus, kredit mandet, dan retur transaksi.</p>
             </div>
             <div class="flex flex-wrap gap-2">
-              <select onchange="fraudSeverityFilter = this.value; renderApp();" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-bold">
+              <select id="pengurus-fraud-sev-filter" onchange="fraudSeverityFilter = this.value; updateAntiFraudPartialDom();" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-bold">
                 <option value="Semua" ${fraudSeverityFilter === 'Semua' ? 'selected' : ''}>Semua Tingkat Risiko</option>
                 <option value="Tinggi" ${fraudSeverityFilter === 'Tinggi' ? 'selected' : ''}>Risiko Tinggi</option>
                 <option value="Sedang" ${fraudSeverityFilter === 'Sedang' ? 'selected' : ''}>Risiko Sedang</option>
                 <option value="Rendah" ${fraudSeverityFilter === 'Rendah' ? 'selected' : ''}>Risiko Rendah</option>
               </select>
-              <select onchange="fraudReviewFilter = this.value; renderApp();" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-bold">
+              <select id="pengurus-fraud-rev-filter" onchange="fraudReviewFilter = this.value; updateAntiFraudPartialDom();" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-bold">
                 <option value="Semua" ${fraudReviewFilter === 'Semua' ? 'selected' : ''}>Semua Status Tinjauan</option>
                 <option value="Belum Ditinjau" ${fraudReviewFilter === 'Belum Ditinjau' ? 'selected' : ''}>Belum Ditinjau</option>
                 <option value="Sedang Diinvestigasi" ${fraudReviewFilter === 'Sedang Diinvestigasi' ? 'selected' : ''}>Sedang Diinvestigasi</option>
@@ -4244,40 +5021,9 @@
             </div>
           </div>
 
-          ${filtered.length === 0 ? `
-            <div class="p-8 text-center text-slate-400 border border-dashed border-slate-200 rounded-2xl">Tidak ada anomali atau temuan fraud yang cocok dengan filter saat ini.</div>
-          ` : `
-            <div class="space-y-3">
-              ${filtered.map((a) => {
-                const rev = getFraudReviewStatus(a.id);
-                const badgeCls = a.severity === 'Tinggi'
-                  ? 'bg-merah-100 text-merah-800'
-                  : a.severity === 'Sedang'
-                    ? 'bg-amber-100 text-amber-900'
-                    : 'bg-slate-200 text-slate-700';
-                return `
-                  <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <div class="space-y-1">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${badgeCls}">Risiko ${escapeHtml(a.severity)}</span>
-                        <span class="font-bold text-slate-600">${escapeHtml(a.kategori)}</span>
-                        <span class="font-mono text-[10px] text-slate-400">${escapeHtml(a.waktu || '')}</span>
-                      </div>
-                      <div class="font-extrabold text-sm text-slate-900">${escapeHtml(a.judul)}</div>
-                      <div class="text-slate-600">${escapeHtml(a.detail)}</div>
-                    </div>
-                    <div class="shrink-0">
-                      <select onchange="setFraudReviewStatus('${escapeHtml(a.id)}', this.value)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
-                        <option value="Belum Ditinjau" ${rev === 'Belum Ditinjau' ? 'selected' : ''}>Belum Ditinjau</option>
-                        <option value="Sedang Diinvestigasi" ${rev === 'Sedang Diinvestigasi' ? 'selected' : ''}>Sedang Diinvestigasi</option>
-                        <option value="Selesai / Klarifikasi Valid" ${rev === 'Selesai / Klarifikasi Valid' ? 'selected' : ''}>Selesai / Klarifikasi Valid</option>
-                      </select>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          `}
+          <div id="pengurus-antifraud-list">
+            ${renderAntiFraudAlertsListHtml(allAlerts)}
+          </div>
         </div>
       `;
     }
@@ -4672,11 +5418,12 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(String(reader.result || '{}'));
-          if (!parsed.members || !Array.isArray(parsed.members)) {
-            showToast('Format file backup JSON tidak valid.', 'error');
+          const validated = normalizeAndValidateAppState(parsed, appState);
+          if (!validated.valid) {
+            showToast('Format atau skema file backup JSON tidak valid.', 'error');
             return;
           }
-          appState = parsed;
+          appState = validated.state;
           saveAppState();
           showToast('Restore data dari file backup JSON berhasil!', 'success');
           renderApp();
@@ -4854,6 +5601,66 @@
 
     let anggotaShuExpenseCatFilter = 'Semua';
 
+    function openMemberSelfChangePasswordModal() {
+      openModal(`
+        <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+          <div>
+            <h3 class="font-bold text-base">Ubah Kata Sandi Akun Anggota</h3>
+            <p class="text-xs text-slate-300">Kata sandi Anda dienkripsi dengan PBKDF2-SHA256 sebelum disimpan.</p>
+          </div>
+          <button onclick="closeModal(true)" class="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form onsubmit="submitMemberSelfChangePassword(event)" class="p-6 space-y-3 text-xs">
+          <div>
+            <label class="block font-bold mb-1">Kata Sandi Saat Ini *</label>
+            <input type="password" id="self-pwd-old" required placeholder="Masukkan kata sandi saat ini" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Kata Sandi Baru (Minimal 8 Karakter) *</label>
+            <input type="password" id="self-pwd-new" minlength="8" required placeholder="Minimal 8 karakter" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Konfirmasi Kata Sandi Baru *</label>
+            <input type="password" id="self-pwd-confirm" minlength="8" required placeholder="Ulangi kata sandi baru" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal(true)" class="px-4 py-2 rounded-xl border border-slate-300 cursor-pointer">Batal</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-merah-700 text-white font-bold cursor-pointer">Simpan Kata Sandi Baru</button>
+          </div>
+        </form>
+      `, { closable: true, maxWidth: 'max-w-md' });
+    }
+
+    async function submitMemberSelfChangePassword(e) {
+      e.preventDefault();
+      const member = (appState.members || []).find((m) => m.id === authSession?.memberId);
+      if (!member) return;
+      const oldPwd = document.getElementById('self-pwd-old').value;
+      const newPwd = document.getElementById('self-pwd-new').value;
+      const confirmPwd = document.getElementById('self-pwd-confirm').value;
+
+      if (newPwd.length < 8) {
+        showToast('Kata sandi baru minimal 8 karakter.', 'error');
+        return;
+      }
+      if (newPwd !== confirmPwd) {
+        showToast('Konfirmasi kata sandi baru tidak cocok.', 'error');
+        return;
+      }
+
+      const check = await verifyMemberPassword(oldPwd, member.passwordHash || member.password || '');
+      if (!check.valid) {
+        showToast('Kata sandi saat ini salah.', 'error');
+        return;
+      }
+
+      member.passwordHash = await hashMemberPassword(newPwd);
+      delete member.password;
+      saveAppState();
+      closeModal(true);
+      showToast('Kata sandi akun Anda berhasil diperbarui.', 'success');
+    }
+
     function renderAnggotaPortal() {
       const member = (appState.members || []).find((m) => m.id === authSession?.memberId);
       if (!member) {
@@ -4897,11 +5704,16 @@
               <h1 class="text-xl font-extrabold text-slate-900">${escapeHtml(member.namaLengkap)}</h1>
               <p class="text-slate-500 mt-0.5">NIK: <span class="font-mono">${escapeHtml(member.nik)}</span> &bull; Bergabung: ${escapeHtml(member.tanggalBergabung)}</p>
             </div>
-            <div class="p-4 rounded-2xl bg-slate-900 text-white">
-              <div class="text-[10px] text-slate-300">Estimasi SHU Tahun Buku ${appState.meta.tahunBukuAktif}</div>
-              <div class="text-lg font-extrabold text-emerald-300">${formatRupiah(estShu.totalShu)}</div>
-              <div class="text-[10px] mt-0.5 ${shuStatus.isDibekukan ? 'text-amber-300 font-bold' : 'text-slate-300'}">${escapeHtml(shuStatus.statusLabel)}</div>
-              ${disbRecord ? `<div class="text-[10px] text-emerald-300 font-bold mt-0.5">Sudah Dicairkan (${escapeHtml(disbRecord.metode)} • ${escapeHtml(disbRecord.tanggal)})</div>` : ''}
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div class="p-4 rounded-2xl bg-slate-900 text-white">
+                <div class="text-[10px] text-slate-300">Estimasi SHU Tahun Buku ${appState.meta.tahunBukuAktif}</div>
+                <div class="text-lg font-extrabold text-emerald-300">${formatRupiah(estShu.totalShu)}</div>
+                <div class="text-[10px] mt-0.5 ${shuStatus.isDibekukan ? 'text-amber-300 font-bold' : 'text-slate-300'}">${escapeHtml(shuStatus.statusLabel)}</div>
+                ${disbRecord ? `<div class="text-[10px] text-emerald-300 font-bold mt-0.5">Sudah Dicairkan (${escapeHtml(disbRecord.metode)} • ${escapeHtml(disbRecord.tanggal)})</div>` : ''}
+              </div>
+              <button type="button" onclick="openMemberSelfChangePasswordModal()" class="px-4 py-2.5 rounded-2xl border border-slate-300 bg-slate-50 hover:bg-slate-100 font-bold text-slate-800 cursor-pointer inline-flex items-center justify-center gap-1.5">
+                <i data-lucide="key-round" class="w-3.5 h-3.5 text-merah-700"></i> Ubah Sandi Akun
+              </button>
             </div>
           </div>
 
@@ -5159,9 +5971,11 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
+      await migrateLegacyPlaintextPasswordsInState();
       renderApp();
-      pullLatestStateFromCloud();
+      await pullLatestStateFromCloud();
+      await migrateLegacyPlaintextPasswordsInState();
       subscribeRealtimeStateChanges();
     });
   </script>
