@@ -65,7 +65,7 @@
 
   <!-- Modal Global -->
   <div id="modal-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4 overflow-y-auto">
-    <div id="modal-box" class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden my-auto"></div>
+    <div id="modal-box" class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90vh] overflow-y-auto overflow-x-hidden my-auto"></div>
   </div>
 
   <script>
@@ -81,20 +81,47 @@
     /**
      * Generator SVG Data URL ringan untuk dummy KTP & Bukti Transfer
      */
+    function escapeXmlAttr(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    }
+
     function buildSampleDocumentSvgDataUrl(title, lines) {
+      const safeTitle = escapeXmlAttr(title);
+      const safeLines = Array.isArray(lines) ? lines : [];
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
         <rect width="640" height="400" rx="20" fill="#e0f2fe" stroke="#0284c7" stroke-width="4"/>
         <rect x="20" y="20" width="600" height="54" rx="10" fill="#0369a1"/>
-        <text x="320" y="54" font-family="sans-serif" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">${title}</text>
-        ${lines.map((ln, idx) => `<text x="36" y="${115 + idx * 36}" font-family="monospace" font-size="16" font-weight="bold" fill="#0f172a">${ln}</text>`).join('')}
+        <text x="320" y="54" font-family="sans-serif" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">${safeTitle}</text>
+        ${safeLines.map((ln, idx) => `<text x="36" y="${115 + idx * 36}" font-family="monospace" font-size="16" font-weight="bold" fill="#0f172a">${escapeXmlAttr(ln)}</text>`).join('')}
       </svg>`;
       return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     }
 
+    function formatLocalDateIso(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function escapeJsSingleQuote(str) {
+      return String(str ?? '')
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/\r/g, '\\r')
+        .replace(/\n/g, '\\n');
+    }
+
     function addDaysToIso(baseIso, days) {
       const d = new Date(baseIso + 'T00:00:00');
-      d.setDate(d.getDate() + days);
-      return d.toISOString().slice(0, 10);
+      if (Number.isNaN(d.getTime())) return formatLocalDateIso();
+      d.setDate(d.getDate() + Number(days || 0));
+      return formatLocalDateIso(d);
     }
 
     /**
@@ -117,8 +144,35 @@
     let cloudLastError = '';
 
     function toFiniteNumber(val, fallback = 0) {
+      if (val === null || val === undefined) return fallback;
+      if (typeof val === 'string' && val.trim() === '') return fallback;
       const n = Number(val);
       return Number.isFinite(n) ? n : fallback;
+    }
+
+    function createEmptyDeletedIds() {
+      return {
+        members: {},
+        products: {},
+        pendingRegistrations: {},
+        stockMovements: {},
+        kasirSessions: {},
+        transactions: {},
+        operationalExpenses: {},
+        fraudManualFlags: {}
+      };
+    }
+
+    function recordTombstone(collectionKey, id) {
+      if (!id) return;
+      if (!appState.meta) appState.meta = {};
+      if (!appState.meta.deletedIds || typeof appState.meta.deletedIds !== 'object') {
+        appState.meta.deletedIds = createEmptyDeletedIds();
+      }
+      if (!appState.meta.deletedIds[collectionKey] || typeof appState.meta.deletedIds[collectionKey] !== 'object') {
+        appState.meta.deletedIds[collectionKey] = {};
+      }
+      appState.meta.deletedIds[collectionKey][String(id)] = Date.now();
     }
 
     function toCleanString(val, fallback = '') {
@@ -133,7 +187,7 @@
       const mutasi = Array.isArray(src.mutasiSimpanan)
         ? src.mutasiSimpanan.filter((x) => x && typeof x === 'object').map((mut, mIdx) => ({
             id: toCleanString(mut.id).trim() || `MUT-${id}-${mIdx}`,
-            tanggal: toCleanString(mut.tanggal, new Date().toISOString().slice(0, 10)),
+            tanggal: toCleanString(mut.tanggal, formatLocalDateIso()),
             jenis: ['Pokok', 'Wajib', 'Sukarela'].includes(mut.jenis) ? mut.jenis : 'Wajib',
             tipe: mut.tipe === 'tarik' ? 'tarik' : 'tambah',
             nominal: Math.max(0, toFiniteNumber(mut.nominal, 0)),
@@ -149,7 +203,7 @@
             const installments = Array.isArray(loan.installments)
               ? loan.installments.filter((inst) => inst && typeof inst === 'object').map((inst, iIdx) => ({
                   nomor: Math.max(1, Math.round(toFiniteNumber(inst.nomor, iIdx + 1))),
-                  jatuhTempo: toCleanString(inst.jatuhTempo, new Date().toISOString().slice(0, 10)),
+                  jatuhTempo: toCleanString(inst.jatuhTempo, formatLocalDateIso()),
                   nominal: Math.max(0, toFiniteNumber(inst.nominal, 0)),
                   status: inst.status === 'Lunas' ? 'Lunas' : 'Belum Bayar',
                   tanggalBayar: inst.tanggalBayar ? toCleanString(inst.tanggalBayar) : null,
@@ -158,7 +212,7 @@
               : [];
             return {
               id: toCleanString(loan.id).trim() || `PINJ-${id}-${lIdx}`,
-              tanggalCair: toCleanString(loan.tanggalCair, new Date().toISOString().slice(0, 10)),
+              tanggalCair: toCleanString(loan.tanggalCair, formatLocalDateIso()),
               pokokPinjaman: Math.max(0, toFiniteNumber(loan.pokokPinjaman, 0)),
               tenor,
               bungaPersen: Math.max(0, toFiniteNumber(loan.bungaPersen, 1.5)),
@@ -179,7 +233,7 @@
         jenisKelamin: src.jenisKelamin === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
         alamat: toCleanString(src.alamat, ''),
         noHp: toCleanString(src.noHp, ''),
-        tanggalBergabung: toCleanString(src.tanggalBergabung, new Date().toISOString().slice(0, 10)),
+        tanggalBergabung: toCleanString(src.tanggalBergabung, formatLocalDateIso()),
         statusKeanggotaan: src.statusKeanggotaan === 'Aktif' ? 'Aktif' : 'Keluar / Non-Aktif',
         tanggalKeluar: src.tanggalKeluar ? toCleanString(src.tanggalKeluar) : null,
         alasanKeluar: src.alasanKeluar ? toCleanString(src.alasanKeluar) : null,
@@ -226,6 +280,7 @@
       const meta = {
         ...defaults.meta,
         ...(rawState.meta && typeof rawState.meta === 'object' ? rawState.meta : {}),
+        deletedIds: mergeDeletedMaps(rawState?.meta?.deletedIds, {}),
         lastSavedAt: toCleanString(rawState?.meta?.lastSavedAt) || new Date().toISOString(),
         lastBackupAt: rawState?.meta?.lastBackupAt ? toCleanString(rawState.meta.lastBackupAt) : null,
         tahunBukuAktif: activeYear,
@@ -369,7 +424,7 @@
         ? rawState.operationalExpenses.filter((e) => e && typeof e === 'object').map((e, idx) => ({
             ...e,
             id: toCleanString(e.id).trim() || `OPR-NORM-${idx}`,
-            tanggal: toCleanString(e.tanggal, new Date().toISOString().slice(0, 10)),
+            tanggal: toCleanString(e.tanggal, formatLocalDateIso()),
             waktu: toCleanString(e.waktu || e.tanggal, ''),
             kategori: toCleanString(e.kategori, 'Operasional Harian'),
             keterangan: toCleanString(e.keterangan, ''),
@@ -399,20 +454,43 @@
         treasuryAudits: Array.isArray(rawState.treasuryAudits) ? rawState.treasuryAudits : []
       };
 
+      const del = meta.deletedIds || createEmptyDeletedIds();
+      normalizedState.members = normalizedState.members.filter((x) => !del.members[String(x.id)]);
+      normalizedState.products = normalizedState.products.filter((x) => !del.products[String(x.id)]);
+      normalizedState.pendingRegistrations = normalizedState.pendingRegistrations.filter((x) => !del.pendingRegistrations[String(x.id)]);
+      normalizedState.stockMovements = normalizedState.stockMovements.filter((x) => !del.stockMovements[String(x.id)]);
+      normalizedState.kasirSessions = normalizedState.kasirSessions.filter((x) => !del.kasirSessions[String(x.id)]);
+      normalizedState.transactions = normalizedState.transactions.filter((x) => !del.transactions[String(x.id)]);
+      normalizedState.operationalExpenses = normalizedState.operationalExpenses.filter((x) => !del.operationalExpenses[String(x.id)]);
+      normalizedState.fraudManualFlags = normalizedState.fraudManualFlags.filter((x) => !del.fraudManualFlags[String(x.id)]);
+
       const isCriticallyValid = hasValidMembersArray && hasValidProductsArray;
       return { valid: isCriticallyValid, state: normalizedState, warnings };
     }
 
-    function mergeCollectionById(localArr = [], remoteArr = [], priority = 'remote') {
+    function mergeDeletedMaps(localDel = {}, remoteDel = {}) {
+      const merged = createEmptyDeletedIds();
+      for (const key of Object.keys(merged)) {
+        const lMap = (localDel && typeof localDel[key] === 'object') ? localDel[key] : {};
+        const rMap = (remoteDel && typeof remoteDel[key] === 'object') ? remoteDel[key] : {};
+        const allIds = new Set([...Object.keys(lMap), ...Object.keys(rMap)]);
+        for (const id of allIds) {
+          merged[key][id] = Math.max(Number(lMap[id] || 0), Number(rMap[id] || 0));
+        }
+      }
+      return merged;
+    }
+
+    function mergeCollectionById(localArr = [], remoteArr = [], priority = 'remote', deletedMap = {}) {
       const map = new Map();
       const first = priority === 'local' ? remoteArr : localArr;
       const second = priority === 'local' ? localArr : remoteArr;
 
       for (const item of (first || [])) {
-        if (item && item.id) map.set(item.id, item);
+        if (item && item.id && !deletedMap[String(item.id)]) map.set(item.id, item);
       }
       for (const item of (second || [])) {
-        if (item && item.id) {
+        if (item && item.id && !deletedMap[String(item.id)]) {
           const prev = map.get(item.id);
           map.set(item.id, prev ? { ...prev, ...item } : item);
         }
@@ -427,26 +505,28 @@
       const localSaved = Date.parse(localState?.meta?.lastSavedAt || 0) || 0;
       const remoteSaved = Date.parse(remoteState?.meta?.lastSavedAt || 0) || 0;
       const localNewer = localSaved >= remoteSaved;
+      const deletedIds = mergeDeletedMaps(localState?.meta?.deletedIds, remoteState?.meta?.deletedIds);
 
-      return {
+      const mergedRaw = {
         ...remoteState,
         ...(localNewer ? localState : {}),
         meta: {
           ...(remoteState.meta || {}),
           ...(localState.meta || {}),
+          deletedIds,
           lastSavedAt: new Date(Math.max(localSaved, remoteSaved, Date.now())).toISOString()
         },
         ratSettings: localNewer
           ? { ...(remoteState.ratSettings || {}), ...(localState.ratSettings || {}) }
           : { ...(localState.ratSettings || {}), ...(remoteState.ratSettings || {}) },
-        members: mergeCollectionById(localState.members, remoteState.members, 'local'),
-        products: mergeCollectionById(localState.products, remoteState.products, 'local'),
-        pendingRegistrations: mergeCollectionById(localState.pendingRegistrations, remoteState.pendingRegistrations, 'local'),
-        stockMovements: mergeCollectionById(localState.stockMovements, remoteState.stockMovements, 'local'),
-        kasirSessions: mergeCollectionById(localState.kasirSessions, remoteState.kasirSessions, 'local'),
-        transactions: mergeCollectionById(localState.transactions, remoteState.transactions, 'local'),
-        operationalExpenses: mergeCollectionById(localState.operationalExpenses, remoteState.operationalExpenses, 'local'),
-        fraudManualFlags: mergeCollectionById(localState.fraudManualFlags, remoteState.fraudManualFlags, 'local'),
+        members: mergeCollectionById(localState.members, remoteState.members, 'local', deletedIds.members),
+        products: mergeCollectionById(localState.products, remoteState.products, 'local', deletedIds.products),
+        pendingRegistrations: mergeCollectionById(localState.pendingRegistrations, remoteState.pendingRegistrations, 'local', deletedIds.pendingRegistrations),
+        stockMovements: mergeCollectionById(localState.stockMovements, remoteState.stockMovements, 'local', deletedIds.stockMovements),
+        kasirSessions: mergeCollectionById(localState.kasirSessions, remoteState.kasirSessions, 'local', deletedIds.kasirSessions),
+        transactions: mergeCollectionById(localState.transactions, remoteState.transactions, 'local', deletedIds.transactions),
+        operationalExpenses: mergeCollectionById(localState.operationalExpenses, remoteState.operationalExpenses, 'local', deletedIds.operationalExpenses),
+        fraudManualFlags: mergeCollectionById(localState.fraudManualFlags, remoteState.fraudManualFlags, 'local', deletedIds.fraudManualFlags),
         treasuryAudits: Array.isArray(localState.treasuryAudits) && localState.treasuryAudits.length
           ? localState.treasuryAudits
           : (remoteState.treasuryAudits || []),
@@ -459,6 +539,11 @@
           ...(localState.fraudReviewStatuses || {})
         }
       };
+
+      for (const delMemberId of Object.keys(deletedIds.members || {})) {
+        delete mergedRaw.shuDisbursements[delMemberId];
+      }
+
       return normalizeAndValidateAppState(mergedRaw, localState).state;
     }
 
@@ -690,7 +775,7 @@
      * Inisialisasi Data Dummy Realistis
      */
     function createInitialData() {
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = formatLocalDateIso();
       const dueSoonStr = addDaysToIso(todayStr, 2);
       const inToleranceStr = addDaysToIso(todayStr, -1);
       const mandetDueStr = addDaysToIso(todayStr, -12);
@@ -1003,7 +1088,9 @@
     function saveAuthSession() {
       try {
         if (authSession) {
-          localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(authSession));
+          const serialized = JSON.stringify(authSession);
+          localStorage.setItem(AUTH_SESSION_KEY, serialized);
+          sessionStorage.setItem(AUTH_SESSION_KEY, serialized);
         } else {
           localStorage.removeItem(AUTH_SESSION_KEY);
           sessionStorage.removeItem(AUTH_SESSION_KEY);
@@ -1176,6 +1263,58 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    function togglePasswordVisibility(inputId, btnEl) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+
+      if (btnEl) {
+        btnEl.setAttribute('aria-label', isHidden ? 'Sembunyikan sandi' : 'Tampilkan sandi');
+        btnEl.setAttribute('title', isHidden ? 'Sembunyikan sandi' : 'Tampilkan sandi');
+        btnEl.innerHTML = `<i data-lucide="${isHidden ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>`;
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
+    function renderPasswordInput({
+      id,
+      placeholder = '',
+      required = false,
+      minlength = null,
+      value = '',
+      autocomplete = '',
+      inputmode = '',
+      oninput = '',
+      extraClasses = ''
+    }) {
+      return `
+        <div class="relative flex items-center">
+          <input
+            type="password"
+            id="${escapeHtml(id)}"
+            ${required ? 'required' : ''}
+            ${minlength ? `minlength="${minlength}"` : ''}
+            ${value !== '' ? `value="${escapeHtml(value)}"` : ''}
+            ${autocomplete ? `autocomplete="${escapeHtml(autocomplete)}"` : ''}
+            ${inputmode ? `inputmode="${escapeHtml(inputmode)}"` : ''}
+            ${oninput ? `oninput="${oninput}"` : ''}
+            placeholder="${escapeHtml(placeholder)}"
+            class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-300 ${extraClasses}"
+          />
+          <button
+            type="button"
+            onclick="togglePasswordVisibility('${escapeHtml(id)}', this)"
+            aria-label="Tampilkan sandi"
+            title="Tampilkan sandi"
+            class="absolute right-2.5 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors"
+          >
+            <i data-lucide="eye" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `;
     }
 
     /**
@@ -1400,7 +1539,7 @@
       const box = document.getElementById('modal-box');
       if (!backdrop || !box) return;
       currentModalClosable = options.closable !== false;
-      box.className = `bg-white rounded-3xl shadow-2xl border border-slate-200 w-full ${options.maxWidth || 'max-w-xl'} overflow-hidden my-auto`;
+      box.className = `bg-white rounded-3xl shadow-2xl border border-slate-200 w-full ${options.maxWidth || 'max-w-xl'} max-h-[90vh] overflow-y-auto overflow-x-hidden my-auto`;
       box.innerHTML = innerHtml;
       backdrop.classList.remove('hidden');
       backdrop.classList.add('flex');
@@ -1804,7 +1943,7 @@
                 </div>
                 <div>
                   <label class="block font-bold mb-1">Buat Kata Sandi Akun (Terenkripsi) *</label>
-                  <input type="password" id="reg-password" minlength="8" required value="${escapeHtml(draft.password)}" oninput="updateRegDraftField('password', this.value)" placeholder="Minimal 8 karakter" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+                  ${renderPasswordInput({ id: 'reg-password', minlength: 8, required: true, value: draft.password, oninput: "updateRegDraftField('password', this.value)", placeholder: 'Minimal 8 karakter' })}
                 </div>
               </div>
               <div>
@@ -1854,11 +1993,11 @@
               </div>
               <div>
                 <label class="block font-bold text-slate-700 mb-1">Kata Sandi Baru (Minimal 8 Karakter) *</label>
-                <input type="password" id="otp-reset-newpass" minlength="8" required placeholder="Masukkan kata sandi baru" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+                ${renderPasswordInput({ id: 'otp-reset-newpass', minlength: 8, required: true, placeholder: 'Masukkan kata sandi baru' })}
               </div>
               <div>
                 <label class="block font-bold text-slate-700 mb-1">Konfirmasi Kata Sandi Baru *</label>
-                <input type="password" id="otp-reset-confirmpass" minlength="8" required placeholder="Ulangi kata sandi baru" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+                ${renderPasswordInput({ id: 'otp-reset-confirmpass', minlength: 8, required: true, placeholder: 'Ulangi kata sandi baru' })}
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-extrabold text-sm cursor-pointer">
                 Verifikasi OTP &amp; Simpan Sandi Baru
@@ -1921,7 +2060,7 @@
                     Punya Kode OTP / Lupa Sandi?
                   </button>
                 </div>
-                <input type="password" id="login-anggota-pass" required autocomplete="new-password" placeholder="Masukkan kata sandi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+                ${renderPasswordInput({ id: 'login-anggota-pass', required: true, autocomplete: 'new-password', placeholder: 'Masukkan kata sandi' })}
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-extrabold text-sm cursor-pointer">
                 Masuk Portal Anggota
@@ -1943,7 +2082,7 @@
               </div>
               <div>
                 <label class="block font-bold text-slate-700 mb-1">PIN Akses Kasir</label>
-                <input type="password" id="login-kasir-pin" inputmode="numeric" required autocomplete="new-password" placeholder="Masukkan PIN Kasir" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono" />
+                ${renderPasswordInput({ id: 'login-kasir-pin', inputmode: 'numeric', required: true, autocomplete: 'new-password', placeholder: 'Masukkan PIN Kasir', extraClasses: 'font-mono' })}
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm cursor-pointer">
                 Masuk Terminal Kasir
@@ -1959,7 +2098,7 @@
               </div>
               <div>
                 <label class="block font-bold text-slate-700 mb-1">Kata Sandi</label>
-                <input type="password" id="login-manajer-pass" required autocomplete="new-password" placeholder="Masukkan kata sandi manajer" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+                ${renderPasswordInput({ id: 'login-manajer-pass', required: true, autocomplete: 'new-password', placeholder: 'Masukkan kata sandi manajer' })}
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm cursor-pointer">
                 Masuk Portal Manajer Gerai
@@ -1975,7 +2114,7 @@
               </div>
               <div>
                 <label class="block font-bold text-slate-700 mb-1">Kata Sandi</label>
-                <input type="password" id="login-pengurus-pass" required autocomplete="new-password" placeholder="Masukkan kata sandi pengurus" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+                ${renderPasswordInput({ id: 'login-pengurus-pass', required: true, autocomplete: 'new-password', placeholder: 'Masukkan kata sandi pengurus' })}
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-extrabold text-sm cursor-pointer">
                 Masuk Portal Pengurus
@@ -2181,7 +2320,7 @@
     }
 
     function calculateRealtimeOmzetAndShuMetrics() {
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = formatLocalDateIso();
       let omzetHarian = 0;
       let omzetAkumulasi = 0;
       let marginKasirHarian = 0;
@@ -2319,7 +2458,7 @@
         return;
       }
 
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = formatLocalDateIso();
       const nowStr = new Date().toLocaleString('sv-SE').slice(0, 16).replace('T', ' ');
       appState.operationalExpenses.unshift({
         id: 'OPR-' + Date.now(),
@@ -2344,6 +2483,7 @@
     }
 
     function deleteOperationalExpense(expId) {
+      recordTombstone('operationalExpenses', expId);
       appState.operationalExpenses = (appState.operationalExpenses || []).filter((x) => x.id !== expId);
       saveAppState();
       showToast('Catatan pengeluaran operasional dihapus.', 'info');
@@ -2630,7 +2770,7 @@
           </div>
 
           <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <button type="button" onclick="copyPlainText('${otp}', 'Kode OTP')"
+            <button type="button" onclick="copyPlainText('${escapeJsSingleQuote(otp)}', 'Kode OTP')"
               class="px-4 py-2 rounded-xl border border-slate-300 font-bold cursor-pointer inline-flex items-center gap-1.5">
               <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin OTP
             </button>
@@ -2714,7 +2854,7 @@
             <td class="py-3 px-3">
               <div class="inline-flex items-center gap-1.5">
                 <span class="font-mono font-semibold text-slate-800">${escapeHtml(m.email)}</span>
-                <button type="button" onclick="copyPlainText('${escapeHtml(m.email)}', 'Email anggota')" title="Salin Email"
+                <button type="button" onclick="copyPlainText('${escapeJsSingleQuote(m.email)}', 'Email anggota')" title="Salin Email"
                   class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
                   <i data-lucide="copy" class="w-3 h-3"></i>
                 </button>
@@ -2885,7 +3025,7 @@
 
       m.statusKeanggotaan = status;
       if (status !== 'Aktif') {
-        m.tanggalKeluar = m.tanggalKeluar || new Date().toISOString().slice(0, 10);
+        m.tanggalKeluar = m.tanggalKeluar || formatLocalDateIso();
         m.alasanKeluar = reason || 'Dinonaktifkan oleh Pengurus';
       } else {
         m.tanggalKeluar = null;
@@ -2908,6 +3048,7 @@
         showToast('Ketik kata HAPUS dengan benar untuk menghapus akun secara permanen.', 'error');
         return;
       }
+      recordTombstone('members', memberId);
       appState.members = appState.members.filter((x) => x.id !== memberId);
       delete appState.shuDisbursements[memberId];
       saveAppState();
@@ -3021,7 +3162,7 @@
       if (idx === -1) return;
       const reg = appState.pendingRegistrations[idx];
       const nextNum = String(appState.members.length + 1).padStart(4, '0');
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = formatLocalDateIso();
 
       appState.members.push({
         id: 'mem-' + Date.now(),
@@ -3070,6 +3211,7 @@
       const idx = (appState.pendingRegistrations || []).findIndex((r) => r.id === regId);
       if (idx === -1) return;
       const reg = appState.pendingRegistrations[idx];
+      recordTombstone('pendingRegistrations', regId);
       appState.pendingRegistrations.splice(idx, 1);
       saveAppState();
       showToast(`Pengajuan pendaftaran ${reg.namaLengkap} ditolak.`, 'warning');
@@ -3254,6 +3396,9 @@
       const selectEl = document.getElementById('pos-buyer-member-select');
       if (!selectEl) return;
       const members = getPosFilteredMembers();
+      if (posSelectedBuyerId && !members.some((m) => m.id === posSelectedBuyerId)) {
+        posSelectedBuyerId = '';
+      }
       selectEl.innerHTML = `
         <option value="">-- Pilih Anggota (${members.length} ditemukan) --</option>
         ${members.map((m) => `<option value="${m.id}" ${posSelectedBuyerId === m.id ? 'selected' : ''}>${escapeHtml(m.namaLengkap)} (${escapeHtml(m.nomorAnggota)})</option>`).join('')}
@@ -4174,7 +4319,7 @@
           </div>
           <div>
             <label class="block font-bold mb-1">Tanggal Pencairan</label>
-            <input type="date" id="loan-tgl-cair" required value="${new Date().toISOString().slice(0, 10)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+            <input type="date" id="loan-tgl-cair" required value="${formatLocalDateIso()}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="closeModal(true)" class="px-4 py-2 rounded-xl border border-slate-300 cursor-pointer">Batal</button>
@@ -4192,7 +4337,7 @@
       const tenor = Math.max(1, Number(document.getElementById('loan-tenor').value || 1));
       const bungaPersen = Number(document.getElementById('loan-bunga').value || 0);
       const skemaBunga = document.getElementById('loan-skema').value || 'Flat';
-      const tglCair = document.getElementById('loan-tgl-cair').value || new Date().toISOString().slice(0, 10);
+      const tglCair = document.getElementById('loan-tgl-cair').value || formatLocalDateIso();
 
       if (pokok <= 0) {
         showToast('Pokok pinjaman harus lebih dari 0.', 'error');
@@ -4243,7 +4388,7 @@
       if (!inst || inst.status === 'Lunas') return;
 
       inst.status = 'Lunas';
-      inst.tanggalBayar = new Date().toISOString().slice(0, 10);
+      inst.tanggalBayar = formatLocalDateIso();
       inst.metodeBayar = method;
 
       saveAppState();
@@ -4333,7 +4478,7 @@
       if (!Array.isArray(m.mutasiSimpanan)) m.mutasiSimpanan = [];
       m.mutasiSimpanan.unshift({
         id: 'MUT-' + Date.now(),
-        tanggal: new Date().toISOString().slice(0, 10),
+        tanggal: formatLocalDateIso(),
         jenis,
         tipe,
         nominal,
@@ -4666,6 +4811,22 @@
         }
       }
 
+      if (trx.shiftId) {
+        const shift = (appState.kasirSessions || []).find((s) => s.id === trx.shiftId);
+        if (shift) {
+          const trxLaba = Number(trx.labaKotor || 0);
+          const trxTotal = Number(trx.totalBelanja || 0);
+          shift.jumlahTransaksi = Math.max(0, Number(shift.jumlahTransaksi || 0) - 1);
+          shift.totalOmsetTransaksi = Math.max(0, Number(shift.totalOmsetTransaksi || 0) - trxTotal);
+          shift.estimasiLabaKotor = Math.max(0, Number(shift.estimasiLabaKotor || 0) - trxLaba);
+          if (trx.metodePembayaran === 'Tunai') {
+            shift.omsetTunaiSistem = Math.max(0, Number(shift.omsetTunaiSistem || 0) - trxTotal);
+          } else {
+            shift.omsetNonTunaiSistem = Math.max(0, Number(shift.omsetNonTunaiSistem || 0) - trxTotal);
+          }
+        }
+      }
+
       trx.status = 'Dibatalkan / Retur';
       saveAppState();
       showToast(`Transaksi ${trx.id} diretur dan stok barang dikembalikan.`, 'warning');
@@ -4977,7 +5138,7 @@
                   <div class="text-slate-600">${escapeHtml(a.detail)}</div>
                 </div>
                 <div class="shrink-0">
-                  <select onchange="setFraudReviewStatus('${escapeHtml(a.id)}', this.value)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+                  <select onchange="setFraudReviewStatus('${escapeJsSingleQuote(a.id)}', this.value)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
                     <option value="Belum Ditinjau" ${rev === 'Belum Ditinjau' ? 'selected' : ''}>Belum Ditinjau</option>
                     <option value="Sedang Diinvestigasi" ${rev === 'Sedang Diinvestigasi' ? 'selected' : ''}>Sedang Diinvestigasi</option>
                     <option value="Selesai / Klarifikasi Valid" ${rev === 'Selesai / Klarifikasi Valid' ? 'selected' : ''}>Selesai / Klarifikasi Valid</option>
@@ -5077,7 +5238,7 @@
         return;
       }
 
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = formatLocalDateIso();
       if (metode === 'Simpanan Sukarela') {
         m.saldoSukarela = Number(m.saldoSukarela || 0) + est.totalShu;
         if (!Array.isArray(m.mutasiSimpanan)) m.mutasiSimpanan = [];
@@ -5121,7 +5282,7 @@
       appState.tutupBukuArchives.unshift({
         id: 'TB-' + oldYear + '-' + Date.now(),
         tahunBuku: oldYear,
-        tanggalTutup: new Date().toISOString().slice(0, 10),
+        tanggalTutup: formatLocalDateIso(),
         petugas: getCurrentActorName('Pengurus'),
         totalOmzet: rt.omzetAkumulasi,
         totalShuKotor: rt.shuKotorAkumulasi,
@@ -5387,7 +5548,12 @@
         const list = JSON.parse(localStorage.getItem(SAVE_POINTS_KEY) || '[]');
         const found = list.find((x) => x.id === spId);
         if (!found || !found.snapshot) return;
-        appState = found.snapshot;
+        const validated = normalizeAndValidateAppState(found.snapshot, appState);
+        if (!validated.valid) {
+          showToast('Data save point tidak valid atau korup.', 'error');
+          return;
+        }
+        appState = validated.state;
         saveAppState();
         showToast(`Data berhasil dipulihkan ke titik "${found.label}".`, 'success');
         renderApp();
@@ -5403,7 +5569,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `backup-koperasi-merah-putih-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `backup-koperasi-merah-putih-${formatLocalDateIso()}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -5499,11 +5665,11 @@
               </div>
               <div>
                 <label class="block font-bold mb-1">Sandi Pengurus Saat Ini *</label>
-                <input type="password" id="staff-sec-current" required placeholder="Konfirmasi sandi Anda" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                ${renderPasswordInput({ id: 'staff-sec-current', required: true, placeholder: 'Konfirmasi sandi Anda', extraClasses: 'py-2' })}
               </div>
               <div>
                 <label class="block font-bold mb-1">Sandi / PIN Baru *</label>
-                <input type="password" id="staff-sec-new" required minlength="4" placeholder="Sandi atau PIN baru" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                ${renderPasswordInput({ id: 'staff-sec-new', required: true, minlength: 4, placeholder: 'Sandi atau PIN baru', extraClasses: 'py-2' })}
               </div>
               <div class="sm:col-span-2 lg:col-span-4 flex justify-end">
                 <button type="submit" class="px-5 py-2.5 rounded-xl bg-merah-700 hover:bg-merah-800 text-white font-extrabold cursor-pointer">
@@ -5613,15 +5779,15 @@
         <form onsubmit="submitMemberSelfChangePassword(event)" class="p-6 space-y-3 text-xs">
           <div>
             <label class="block font-bold mb-1">Kata Sandi Saat Ini *</label>
-            <input type="password" id="self-pwd-old" required placeholder="Masukkan kata sandi saat ini" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+            ${renderPasswordInput({ id: 'self-pwd-old', required: true, placeholder: 'Masukkan kata sandi saat ini' })}
           </div>
           <div>
             <label class="block font-bold mb-1">Kata Sandi Baru (Minimal 8 Karakter) *</label>
-            <input type="password" id="self-pwd-new" minlength="8" required placeholder="Minimal 8 karakter" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+            ${renderPasswordInput({ id: 'self-pwd-new', minlength: 8, required: true, placeholder: 'Minimal 8 karakter' })}
           </div>
           <div>
             <label class="block font-bold mb-1">Konfirmasi Kata Sandi Baru *</label>
-            <input type="password" id="self-pwd-confirm" minlength="8" required placeholder="Ulangi kata sandi baru" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+            ${renderPasswordInput({ id: 'self-pwd-confirm', minlength: 8, required: true, placeholder: 'Ulangi kata sandi baru' })}
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="closeModal(true)" class="px-4 py-2 rounded-xl border border-slate-300 cursor-pointer">Batal</button>
