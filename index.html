@@ -687,17 +687,27 @@
 
           const nextVersion = Math.max(cloudSyncVersion, serverVersion) + 1;
 
-          const { error: writeErr } = await supabaseClient
-            .from('kmp_sync_state')
-            .upsert({
-              id: SYNC_ROW_ID,
-              state_data: payloadState,
-              version: nextVersion,
-              updated_at: new Date().toISOString(),
-              updated_by: actor
-            }, { onConflict: 'id' });
+          // Bersihkan token OTP yang sudah kedaluwarsa sebelum dikirim ke cloud
+          (payloadState.members || []).forEach((m) => {
+            if (m.resetToken && Date.now() > Number(m.resetToken.expiresAt || 0)) {
+              delete m.resetToken;
+            }
+          });
+
+          const { data: pushRes, error: writeErr } = await supabaseClient.rpc('push_kmp_sync_state', {
+            p_session_token: authSession?.staffToken || '',
+            p_state_data: payloadState,
+            p_next_version: nextVersion,
+            p_updated_by: actor
+          });
 
           if (writeErr) throw writeErr;
+          if (pushRes && pushRes.ok === false) {
+            if (authSession && authSession.role !== 'anggota') {
+              logoutUser(pushRes.message || 'Sesi staf kedaluwarsa. Silakan login ulang.');
+            }
+            throw new Error(pushRes.message || 'Ditolak oleh server.');
+          }
 
           cloudSyncVersion = nextVersion;
           cloudSyncStatus = 'synced';
@@ -1074,10 +1084,24 @@
       scheduleCloudSync();
     }
 
+    const IDLE_TIMEOUT_STAFF_MS = 30 * 60 * 1000;  // 30 menit untuk Kasir, Manajer, Pengurus
+    const IDLE_TIMEOUT_MEMBER_MS = 60 * 60 * 1000; // 60 menit untuk Anggota
+    let idleCheckInterval = null;
+
     function loadAuthSession() {
       try {
-        const raw = sessionStorage.getItem(AUTH_SESSION_KEY) || localStorage.getItem(AUTH_SESSION_KEY);
-        return raw ? JSON.parse(raw) : null;
+        localStorage.removeItem(AUTH_SESSION_KEY);
+        const raw = sessionStorage.getItem(AUTH_SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.role) return null;
+
+        const maxIdle = parsed.role === 'anggota' ? IDLE_TIMEOUT_MEMBER_MS : IDLE_TIMEOUT_STAFF_MS;
+        if (parsed.lastActivityAt && (Date.now() - Number(parsed.lastActivityAt)) > maxIdle) {
+          sessionStorage.removeItem(AUTH_SESSION_KEY);
+          return null;
+        }
+        return parsed;
       } catch (e) {
         return null;
       }
@@ -1087,15 +1111,40 @@
 
     function saveAuthSession() {
       try {
+        localStorage.removeItem(AUTH_SESSION_KEY);
         if (authSession) {
-          const serialized = JSON.stringify(authSession);
-          localStorage.setItem(AUTH_SESSION_KEY, serialized);
-          sessionStorage.setItem(AUTH_SESSION_KEY, serialized);
+          authSession.lastActivityAt = Date.now();
+          sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(authSession));
         } else {
-          localStorage.removeItem(AUTH_SESSION_KEY);
           sessionStorage.removeItem(AUTH_SESSION_KEY);
         }
       } catch (e) {}
+    }
+
+    function touchAuthActivity() {
+      if (!authSession) return;
+      const now = Date.now();
+      if (!authSession.lastActivityAt || (now - Number(authSession.lastActivityAt)) > 15000) {
+        authSession.lastActivityAt = now;
+        try {
+          sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(authSession));
+        } catch (e) {}
+      }
+    }
+
+    function startSessionIdleWatcher() {
+      ['click', 'keydown', 'mousemove', 'touchstart'].forEach((evt) => {
+        window.addEventListener(evt, touchAuthActivity, { passive: true });
+      });
+
+      clearInterval(idleCheckInterval);
+      idleCheckInterval = setInterval(() => {
+        if (!authSession) return;
+        const maxIdle = authSession.role === 'anggota' ? IDLE_TIMEOUT_MEMBER_MS : IDLE_TIMEOUT_STAFF_MS;
+        if (authSession.lastActivityAt && (Date.now() - Number(authSession.lastActivityAt)) > maxIdle) {
+          logoutUser('Sesi berakhir otomatis karena tidak ada aktivitas (demi keamanan).');
+        }
+      }, 30000);
     }
 
     let pengurusActiveTab = 'anggota';
@@ -1164,7 +1213,6 @@
         alamat: '',
         noHp: '',
         email: '',
-        password: '',
         metodePembayaran: 'Non-Tunai (Transfer)',
         transferConfirmedLocked: false
       };
@@ -1173,7 +1221,8 @@
     function loadRegistrationDraft() {
       const base = createEmptyRegistrationDraft();
       try {
-        const raw = sessionStorage.getItem(REG_DRAFT_KEY) || localStorage.getItem(REG_DRAFT_KEY);
+        localStorage.removeItem(REG_DRAFT_KEY);
+        const raw = sessionStorage.getItem(REG_DRAFT_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           return {
@@ -1186,7 +1235,6 @@
             alamat: String(parsed.alamat || ''),
             noHp: String(parsed.noHp || ''),
             email: String(parsed.email || ''),
-            password: String(parsed.password || ''),
             metodePembayaran: parsed.metodePembayaran || 'Non-Tunai (Transfer)',
             transferConfirmedLocked: Boolean(parsed.transferConfirmedLocked)
           };
@@ -1199,9 +1247,9 @@
 
     function saveRegistrationDraft() {
       try {
-        const serialized = JSON.stringify(registrationDraft);
-        sessionStorage.setItem(REG_DRAFT_KEY, serialized);
-        localStorage.setItem(REG_DRAFT_KEY, serialized);
+        localStorage.removeItem(REG_DRAFT_KEY);
+        const { password, ...safeDraft } = registrationDraft;
+        sessionStorage.setItem(REG_DRAFT_KEY, JSON.stringify(safeDraft));
       } catch (e) {}
     }
 
@@ -1213,7 +1261,6 @@
       const jkEl = document.getElementById('reg-jk');
       const hpEl = document.getElementById('reg-hp');
       const emailEl = document.getElementById('reg-email');
-      const passEl = document.getElementById('reg-password');
       const alamatEl = document.getElementById('reg-alamat');
 
       if (nikEl) registrationDraft.nik = sanitizeNikInput(nikEl.value);
@@ -1223,13 +1270,13 @@
       if (jkEl) registrationDraft.jenisKelamin = jkEl.value;
       if (hpEl) registrationDraft.noHp = hpEl.value;
       if (emailEl) registrationDraft.email = emailEl.value;
-      if (passEl) registrationDraft.password = passEl.value;
       if (alamatEl) registrationDraft.alamat = alamatEl.value;
 
       saveRegistrationDraft();
     }
 
     function updateRegDraftField(field, value) {
+      if (field === 'password') return;
       if (field === 'nik') {
         registrationDraft.nik = sanitizeNikInput(value);
       } else if (field in registrationDraft) {
@@ -1597,10 +1644,14 @@
 
     let loginRoleTab = 'anggota';
 
-    function logoutUser() {
+    function logoutUser(reasonMsg = '') {
       authSession = null;
       saveAuthSession();
       authViewMode = 'login';
+      closeModal(true);
+      if (reasonMsg) {
+        showToast(reasonMsg, 'warning');
+      }
       renderApp();
     }
 
@@ -1740,7 +1791,8 @@
       authSession = {
         role: 'kasir',
         nama: namaKasir,
-        username: res.username || 'KasirPOS'
+        username: res.username || 'KasirPOS',
+        staffToken: res.session_token || ''
       };
       saveAuthSession();
       showToast(`Login Kasir berhasil (${namaKasir}).`, 'success');
@@ -1760,7 +1812,8 @@
       authSession = {
         role: 'manajer',
         username: res.username,
-        nama: res.nama
+        nama: res.nama,
+        staffToken: res.session_token || ''
       };
       saveAuthSession();
       showToast('Login Manajer Gerai berhasil.', 'success');
@@ -1777,7 +1830,8 @@
       authSession = {
         role: 'pengurus',
         username: res.username,
-        nama: res.nama
+        nama: res.nama,
+        staffToken: res.session_token || ''
       };
       saveAuthSession();
       showToast('Login Pengurus Koperasi berhasil.', 'success');
@@ -1837,7 +1891,8 @@
       const alamat = String(registrationDraft.alamat || '').trim();
       const noHp = String(registrationDraft.noHp || '').trim();
       const email = String(registrationDraft.email || '').trim();
-      const password = String(registrationDraft.password || '');
+      const passwordInputEl = document.getElementById('reg-password');
+      const password = String(passwordInputEl?.value || '');
 
       if (nik.length !== 16) {
         showToast('NIK wajib tepat 16 digit angka.', 'error');
@@ -1853,6 +1908,7 @@
       }
 
       const passwordHash = await hashMemberPassword(password);
+      if (passwordInputEl) passwordInputEl.value = '';
       const newId = 'REG-' + Date.now();
       const record = {
         id: newId,
@@ -1943,7 +1999,7 @@
                 </div>
                 <div>
                   <label class="block font-bold mb-1">Buat Kata Sandi Akun (Terenkripsi) *</label>
-                  ${renderPasswordInput({ id: 'reg-password', minlength: 8, required: true, value: draft.password, oninput: "updateRegDraftField('password', this.value)", placeholder: 'Minimal 8 karakter' })}
+                  ${renderPasswordInput({ id: 'reg-password', minlength: 8, required: true, autocomplete: 'new-password', placeholder: 'Minimal 8 karakter' })}
                 </div>
               </div>
               <div>
@@ -6138,6 +6194,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
+      startSessionIdleWatcher();
       await migrateLegacyPlaintextPasswordsInState();
       renderApp();
       await pullLatestStateFromCloud();
