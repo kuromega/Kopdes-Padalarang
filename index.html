@@ -701,7 +701,28 @@
             p_updated_by: actor
           });
 
-          if (writeErr) throw writeErr;
+          if (writeErr) {
+            const msg = String(writeErr.message || '');
+            if (msg.includes('push_kmp_sync_state') || msg.includes('schema cache')) {
+              const { error: fallbackErr } = await supabaseClient
+                .from('kmp_sync_state')
+                .upsert({
+                  id: SYNC_ROW_ID,
+                  state_data: payloadState,
+                  version: nextVersion,
+                  updated_at: new Date().toISOString(),
+                  updated_by: actor
+                }, { onConflict: 'id' });
+
+              if (fallbackErr) throw fallbackErr;
+              cloudSyncVersion = nextVersion;
+              cloudSyncStatus = 'synced';
+              cloudLastError = '';
+              updateStatusIndicators();
+              return;
+            }
+            throw writeErr;
+          }
           if (pushRes && pushRes.ok === false) {
             if (authSession && authSession.role !== 'anggota') {
               logoutUser(pushRes.message || 'Sesi staf kedaluwarsa. Silakan login ulang.');
