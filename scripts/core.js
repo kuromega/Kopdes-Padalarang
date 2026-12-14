@@ -2030,14 +2030,23 @@
       }
 
       return `
-        <div class="max-w-md mx-auto bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-5 text-xs">
-          <div class="text-center space-y-1">
-            <img src="./assets/kmp-logo.svg" alt="Logo Koperasi Merah Putih" class="w-12 h-12 rounded-2xl object-contain bg-white border border-slate-100 mx-auto shadow-sm p-1" />
-            <h1 class="text-lg font-extrabold text-slate-900 pt-1">Masuk ke Koperasi Merah Putih Padalarang</h1>
-            <p class="text-slate-500">Pilih peran akses Anda untuk melanjutkan</p>
+        <div class="login-shell text-xs">
+          <aside class="login-brand">
+            <img src="./assets/kmp-logo.svg" alt="Logo Koperasi Merah Putih" class="login-brand-logo" />
+            <div class="login-brand-copy relative z-10">
+              <p class="text-[10px] font-bold tracking-[0.18em] text-red-100 mb-2">KOPERASI DIGITAL</p>
+              <h2 class="text-xl font-extrabold leading-snug">Melayani anggota,<br/>menguatkan desa.</h2>
+              <p class="mt-3 max-w-[210px] text-xs leading-5 text-red-50/80">Layanan kasir, simpanan, pinjaman, dan pembukuan dalam satu sistem.</p>
+            </div>
+          </aside>
+          <section class="login-form">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-merah-700">Portal Resmi</p>
+            <h1 class="mt-1 text-2xl font-extrabold text-slate-950">Masuk ke akun Anda</h1>
+            <p class="mt-1.5 text-sm text-slate-500">Koperasi Merah Putih Padalarang</p>
           </div>
 
-          <div class="grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-slate-100">
+          <div class="login-role-tabs">
             ${[
               { id: 'anggota', label: 'Anggota' },
               { id: 'kasir', label: 'Kasir' },
@@ -2045,10 +2054,11 @@
               { id: 'pengurus', label: 'Pengurus' }
             ].map((t) => `
               <button type="button" onclick="loginRoleTab = '${t.id}'; renderApp();"
-                class="py-2 rounded-xl font-extrabold text-center cursor-pointer transition-all ${loginRoleTab === t.id ? 'bg-white text-merah-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+                class="py-2.5 font-extrabold text-center cursor-pointer transition-all ${loginRoleTab === t.id ? 'bg-white text-merah-700 shadow-sm border border-slate-200' : 'text-slate-500 hover:text-slate-900'}">
                 ${t.label}
               </button>
             `).join('')}
+            </section>
           </div>
 
           ${loginRoleTab === 'anggota' ? `

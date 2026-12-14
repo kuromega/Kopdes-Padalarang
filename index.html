@@ -11,6 +11,90 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="./tailwind.config.js"></script>
+  <style>
+    :root { color-scheme: light; }
+    body { background: #f4f6f8; }
+    body.login-mode { background: #eef1f4; }
+    body.login-mode #app-root {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 72px);
+      padding-top: 2.25rem;
+      padding-bottom: 2.25rem;
+    }
+    .login-shell {
+      width: min(880px, 100%);
+      display: grid;
+      grid-template-columns: 36% 64%;
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid #dde3ea;
+      border-radius: 18px;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.09);
+    }
+    .login-brand {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 520px;
+      padding: 38px 34px 32px;
+      color: #fff;
+      background: #9f1d2d;
+    }
+    .login-brand::after {
+      content: "";
+      position: absolute;
+      right: -85px;
+      bottom: -100px;
+      width: 210px;
+      height: 210px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 50%;
+      box-shadow: 0 0 0 34px rgba(255,255,255,.035), 0 0 0 68px rgba(255,255,255,.025);
+    }
+    .login-brand-logo {
+      width: 82px;
+      height: 82px;
+      object-fit: contain;
+      border-radius: 12px;
+      background: #fff;
+      padding: 7px;
+      box-shadow: 0 8px 22px rgba(67, 10, 18, .18);
+    }
+    .login-form {
+      padding: 42px 44px 36px;
+    }
+    .login-form input {
+      min-height: 44px;
+      border-radius: 8px;
+      background: #fff;
+    }
+    .login-role-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      margin: 24px 0;
+      padding: 4px;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background: #f8fafc;
+    }
+    .login-role-tabs button {
+      border-radius: 7px;
+    }
+    @media (max-width: 700px) {
+      body.login-mode #app-root { align-items: flex-start; padding-top: 1rem; }
+      .login-shell { grid-template-columns: 1fr; max-width: 480px; }
+      .login-brand { min-height: auto; padding: 22px 24px; flex-direction: row; align-items: center; }
+      .login-brand-logo { width: 58px; height: 58px; }
+      .login-brand-copy { text-align: right; }
+      .login-brand-copy h2 { font-size: 16px; }
+      .login-brand-copy p { display: none; }
+      .login-form { padding: 28px 24px 24px; }
+    }
+  </style>
 </head>
 <body class="bg-slate-100 text-slate-900 font-sans min-h-screen flex flex-col antialiased">
   <!-- Header & Bilah Status Global -->

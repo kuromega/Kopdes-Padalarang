@@ -349,14 +349,19 @@
 
       if (!root) return;
       if (!authSession) {
+        document.body.classList.add('login-mode');
         root.innerHTML = renderLoginView();
       } else if (authSession.role === 'pengurus') {
+        document.body.classList.remove('login-mode');
         root.innerHTML = renderPengurusPortal();
       } else if (authSession.role === 'manajer') {
+        document.body.classList.remove('login-mode');
         root.innerHTML = renderManajerPortal();
       } else if (authSession.role === 'kasir') {
+        document.body.classList.remove('login-mode');
         root.innerHTML = renderKasirPosSection();
       } else {
+        document.body.classList.remove('login-mode');
         root.innerHTML = renderAnggotaPortal();
       }
 
