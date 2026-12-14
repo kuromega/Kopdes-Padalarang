@@ -2032,9 +2032,7 @@
       return `
         <div class="max-w-md mx-auto bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-5 text-xs">
           <div class="text-center space-y-1">
-            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-merah-700 to-merah-900 text-white flex items-center justify-center font-extrabold text-base mx-auto shadow-sm">
-              KMP
-            </div>
+            <img src="./assets/kmp-logo.svg" alt="Logo Koperasi Merah Putih" class="w-12 h-12 rounded-2xl object-contain bg-white border border-slate-100 mx-auto shadow-sm p-1" />
             <h1 class="text-lg font-extrabold text-slate-900 pt-1">Masuk ke Koperasi Merah Putih Padalarang</h1>
             <p class="text-slate-500">Pilih peran akses Anda untuk melanjutkan</p>
           </div>
