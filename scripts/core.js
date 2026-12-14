@@ -2058,7 +2058,6 @@
                 ${t.label}
               </button>
             `).join('')}
-            </section>
           </div>
 
           ${loginRoleTab === 'anggota' ? `
@@ -2135,6 +2134,7 @@
               </button>
             </form>
           ` : ''}
+          </section>
         </div>
       `;
     }
