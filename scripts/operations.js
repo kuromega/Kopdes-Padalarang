@@ -465,41 +465,70 @@
     }
 
     function calculatePengurusTreasuryBalance() {
-      let totalSimpananMasuk = 0;
+      let netSimpananMutasi = 0;
       let totalPokokPinjamanCair = 0;
       let totalAngsuranLunasMasuk = 0;
 
       (appState.members || []).forEach((m) => {
-        totalSimpananMasuk += Number(m.saldoPokok || 0) + Number(m.saldoWajib || 0) + Number(m.saldoSukarela || 0);
+        const mutasiList = Array.isArray(m.mutasiSimpanan) ? m.mutasiSimpanan : [];
+        if (mutasiList.length > 0) {
+          mutasiList.forEach((mut) => {
+            const nom = Math.max(0, Number(mut.nominal || 0));
+            if (mut.tipe === 'tarik') {
+              netSimpananMutasi -= nom;
+            } else {
+              netSimpananMutasi += nom;
+            }
+          });
+        } else {
+          netSimpananMutasi +=
+            Number(m.saldoPokok || 0) +
+            Number(m.saldoWajib || 0) +
+            Number(m.saldoSukarela || 0);
+        }
+
         (m.loans || []).forEach((loan) => {
-          totalPokokPinjamanCair += Number(loan.pokokPinjaman || 0);
+          totalPokokPinjamanCair += Math.max(0, Number(loan.pokokPinjaman || 0));
           (loan.installments || []).forEach((inst) => {
             if (inst.status === 'Lunas') {
-              totalAngsuranLunasMasuk += Number(inst.nominal || 0);
+              totalAngsuranLunasMasuk += Math.max(0, Number(inst.nominal || 0));
             }
           });
         });
       });
 
       const rt = calculateRealtimeOmzetAndShuMetrics();
-      const totalPencairanShuTunai = Object.values(appState.shuDisbursements || {}).reduce(
-        (sum, d) => (d.metode !== 'Simpanan Sukarela' ? sum + Number(d.nominal || 0) : sum),
+      const totalPencairanShuKeluar = Object.values(appState.shuDisbursements || {}).reduce(
+        (sum, d) => {
+          const metode = String(d?.metode || '').toLowerCase();
+          return metode !== 'simpanan sukarela' ? sum + Math.max(0, Number(d?.nominal || 0)) : sum;
+        },
         0
       );
 
-      const totalKasMasuk = totalSimpananMasuk + rt.omzetAkumulasi + totalAngsuranLunasMasuk + rt.basisShuAwal;
-      const totalKasKeluar = totalPokokPinjamanCair + rt.totalOperasional + totalPencairanShuTunai;
+      const totalKasMasuk =
+        netSimpananMutasi +
+        Math.max(0, Number(rt.omzetAkumulasi || 0)) +
+        totalAngsuranLunasMasuk +
+        Math.max(0, Number(rt.basisShuAwal || 0));
+
+      const totalKasKeluar =
+        totalPokokPinjamanCair +
+        Math.max(0, Number(rt.totalOperasional || 0)) +
+        totalPencairanShuKeluar;
+
       const saldoSeharusnyaAda = totalKasMasuk - totalKasKeluar;
 
       return {
-        totalSimpananMasuk,
+        totalSimpananMasuk: netSimpananMutasi,
         omzetKasirMasuk: rt.omzetAkumulasi,
         totalAngsuranLunasMasuk,
         basisShuAwal: rt.basisShuAwal,
         totalKasMasuk,
         totalPokokPinjamanCair,
         totalOperasional: rt.totalOperasional,
-        totalPencairanShuTunai,
+        totalPencairanShuKeluar,
+        totalPencairanShuTunai: totalPencairanShuKeluar,
         totalKasKeluar,
         saldoSeharusnyaAda
       };
@@ -551,7 +580,7 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
             <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-1">
               <div class="font-extrabold text-emerald-900">Arus Kas Masuk Tercatat (${formatRupiah(tr.totalKasMasuk)})</div>
-              <div class="flex justify-between"><span>Simpanan Anggota (Pokok+Wajib+Sukarela):</span><strong>${formatRupiah(tr.totalSimpananMasuk)}</strong></div>
+              <div class="flex justify-between"><span>Simpanan Bersih Anggota (Setoran - Penarikan):</span><strong>${formatRupiah(tr.totalSimpananMasuk)}</strong></div>
               <div class="flex justify-between"><span>Omzet Penjualan Kasir POS:</span><strong>${formatRupiah(tr.omzetKasirMasuk)}</strong></div>
               <div class="flex justify-between"><span>Angsuran Pinjaman Lunas:</span><strong>${formatRupiah(tr.totalAngsuranLunasMasuk)}</strong></div>
               <div class="flex justify-between"><span>Saldo Basis SHU Tahun Buku:</span><strong>${formatRupiah(tr.basisShuAwal)}</strong></div>
@@ -561,7 +590,7 @@
               <div class="font-extrabold text-merah-900">Arus Kas Keluar Tercatat (${formatRupiah(tr.totalKasKeluar)})</div>
               <div class="flex justify-between"><span>Pokok Pinjaman Dicairkan ke Anggota:</span><strong>${formatRupiah(tr.totalPokokPinjamanCair)}</strong></div>
               <div class="flex justify-between"><span>Biaya Operasional Harian &amp; Bulanan:</span><strong>${formatRupiah(tr.totalOperasional)}</strong></div>
-              <div class="flex justify-between"><span>Pencairan SHU Tunai / Transfer:</span><strong>${formatRupiah(tr.totalPencairanShuTunai)}</strong></div>
+              <div class="flex justify-between"><span>Pencairan SHU Keluar (Tunai / Transfer):</span><strong>${formatRupiah(tr.totalPencairanShuKeluar)}</strong></div>
             </div>
           </div>
 

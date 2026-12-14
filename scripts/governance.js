@@ -244,21 +244,45 @@
         showToast('Ketik kata TUTUP BUKU untuk mengonfirmasi penutupan tahun buku.', 'error');
         return;
       }
-      const nextYear = Number(document.getElementById('tutup-buku-next-year')?.value || (Number(appState.meta?.tahunBukuAktif || 2026) + 1));
+
       const oldYear = Number(appState.meta?.tahunBukuAktif || 2026);
+      const nextYear = Number(document.getElementById('tutup-buku-next-year')?.value || (oldYear + 1));
+      if (!Number.isInteger(nextYear) || nextYear <= oldYear) {
+        showToast(`Tahun buku selanjutnya harus lebih besar dari ${oldYear}.`, 'error');
+        return;
+      }
+
       const rt = calculateRealtimeOmzetAndShuMetrics();
+      const tr = typeof calculatePengurusTreasuryBalance === 'function'
+        ? calculatePengurusTreasuryBalance()
+        : { saldoSeharusnyaAda: 0 };
+      const disbursements = appState.shuDisbursements || {};
+      const totalNominalPencairan = Object.values(disbursements).reduce(
+        (sum, d) => sum + Math.max(0, Number(d?.nominal || 0)),
+        0
+      );
+
+      // Buat save point otomatis tanpa me-render ulang di tengah proses tutup buku
+      if (typeof createLocalSavePoint === 'function') {
+        createLocalSavePoint(`Pra-Tutup Buku ${oldYear}`, { silent: true });
+      }
 
       if (!Array.isArray(appState.tutupBukuArchives)) appState.tutupBukuArchives = [];
       appState.tutupBukuArchives.unshift({
         id: 'TB-' + oldYear + '-' + Date.now(),
         tahunBuku: oldYear,
+        tahunBerikutnya: nextYear,
         tanggalTutup: formatLocalDateIso(),
         petugas: getCurrentActorName('Pengurus'),
+        jumlahTransaksi: (appState.transactions || []).filter((t) => t.status !== 'Dibatalkan / Retur').length,
         totalOmzet: rt.omzetAkumulasi,
         totalShuKotor: rt.shuKotorAkumulasi,
         totalOperasional: rt.totalOperasional,
         sisaShuBersih: rt.sisaShuBersihTersedia,
-        jumlahPencairan: Object.keys(appState.shuDisbursements || {}).length
+        jumlahPencairan: Object.keys(disbursements).length,
+        totalNominalPencairan,
+        saldoKasSeharusnya: tr.saldoSeharusnyaAda,
+        rincianPengeluaran: [...(appState.operationalExpenses || [])]
       });
 
       // Reset akumulasi belanja periode SHU berjalan setiap anggota untuk memulai tahun buku baru,
@@ -438,7 +462,11 @@
                 ${(appState.tutupBukuArchives || []).map((arc) => `
                   <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap justify-between gap-2 text-[11px]">
                     <span><strong>Tahun Buku ${arc.tahunBuku}</strong> (Ditutup: ${escapeHtml(arc.tanggalTutup)} oleh ${escapeHtml(arc.petugas)})</span>
-                    <span>Omzet: <strong>${formatRupiah(arc.totalOmzet)}</strong> &bull; SHU Bersih: <strong>${formatRupiah(arc.sisaShuBersih)}</strong></span>
+                    <span>
+                      Omzet: <strong>${formatRupiah(arc.totalOmzet)}</strong> &bull;
+                      SHU Bersih: <strong>${formatRupiah(arc.sisaShuBersih)}</strong>
+                      ${arc.saldoKasSeharusnya !== undefined ? `&bull; Saldo Kas: <strong>${formatRupiah(arc.saldoKasSeharusnya)}</strong>` : ''}
+                    </span>
                   </div>
                 `).join('')}
               </div>
@@ -496,20 +524,24 @@
       `;
     }
 
-    function createLocalSavePoint(label = 'Save Point Manual') {
+    function createLocalSavePoint(label = 'Save Point Manual', options = {}) {
       try {
         const list = JSON.parse(localStorage.getItem(SAVE_POINTS_KEY) || '[]');
         list.unshift({
           id: 'SP-' + Date.now(),
           createdAt: new Date().toLocaleString('sv-SE').slice(0, 16).replace('T', ' '),
           label,
-          snapshot: appState
+          snapshot: JSON.parse(JSON.stringify(appState))
         });
         localStorage.setItem(SAVE_POINTS_KEY, JSON.stringify(list.slice(0, 10)));
-        showToast(`Save point "${label}" berhasil disimpan di perangkat.`, 'success');
-        renderApp();
+        if (!options.silent) {
+          showToast(`Save point "${label}" berhasil disimpan di perangkat.`, 'success');
+          renderApp();
+        }
       } catch (e) {
-        showToast('Gagal membuat save point lokal.', 'error');
+        if (!options.silent) {
+          showToast('Gagal membuat save point lokal.', 'error');
+        }
       }
     }
 
