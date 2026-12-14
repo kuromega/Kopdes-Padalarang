@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Koperasi Merah Putih Padalarang — Sistem Informasi &amp; Kasir PWA</title>
+  <title>Koperasi Merah Putih Padalarang — Sistem Informasi &amp; Kasir Terpadu</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -12,63 +12,123 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="./tailwind.config.js"></script>
   <style>
-    :root { color-scheme: light; }
-    body { background: #f4f6f8; }
-    body.login-mode { background: #eef1f4; }
+    :root {
+      color-scheme: light;
+      --surface-bg: #f1f5f9;
+      --surface-card: #ffffff;
+      --border-subtle: #e2e8f0;
+      --brand-primary: #9f1d2d;
+      --brand-primary-dark: #7f1522;
+    }
+
+    body {
+      background: radial-gradient(circle at top right, #f8fafc 0%, #eef2f6 100%);
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Tabular numbers for clean financial & POS alignment */
+    strong, .font-extrabold, .font-mono, td {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Smooth interactive polish across cards, buttons & inputs */
+    button, input, select, textarea {
+      transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #9f1d2d !important;
+      box-shadow: 0 0 0 3px rgba(159, 29, 45, 0.12);
+    }
+
+    /* Polished Table Styling */
+    table thead th {
+      letter-spacing: 0.04em;
+      font-weight: 700;
+    }
+    table tbody tr {
+      transition: background-color 120ms ease;
+    }
+    table tbody tr:hover {
+      background-color: #f8fafc;
+    }
+
+    /* Login Layout Refinement */
+    body.login-mode {
+      background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+    }
     body.login-mode #app-root {
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: calc(100vh - 72px);
+      min-height: calc(100vh - 76px);
       padding-top: 2.25rem;
       padding-bottom: 2.25rem;
     }
     .login-shell {
-      width: min(880px, 100%);
+      width: min(920px, 100%);
       display: grid;
-      grid-template-columns: 36% 64%;
+      grid-template-columns: 38% 62%;
       overflow: hidden;
       background: #fff;
       border: 1px solid #dde3ea;
-      border-radius: 18px;
-      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.09);
+      border-radius: 22px;
+      box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.14);
     }
     .login-brand {
       position: relative;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      min-height: 520px;
-      padding: 38px 34px 32px;
+      min-height: 540px;
+      padding: 40px 34px 34px;
       color: #fff;
-      background: #9f1d2d;
+      background: linear-gradient(160deg, #b91c1c 0%, #881337 100%);
     }
     .login-brand::after {
       content: "";
       position: absolute;
       right: -85px;
       bottom: -100px;
-      width: 210px;
-      height: 210px;
-      border: 1px solid rgba(255,255,255,.12);
+      width: 220px;
+      height: 220px;
+      border: 1px solid rgba(255,255,255,.14);
       border-radius: 50%;
-      box-shadow: 0 0 0 34px rgba(255,255,255,.035), 0 0 0 68px rgba(255,255,255,.025);
+      box-shadow: 0 0 0 36px rgba(255,255,255,.04), 0 0 0 72px rgba(255,255,255,.025);
     }
     .login-brand-logo {
-      width: 82px;
-      height: 82px;
+      width: 84px;
+      height: 84px;
       object-fit: contain;
-      border-radius: 12px;
+      border-radius: 16px;
       background: #fff;
-      padding: 7px;
-      box-shadow: 0 8px 22px rgba(67, 10, 18, .18);
+      padding: 8px;
+      box-shadow: 0 10px 25px rgba(67, 10, 18, .22);
     }
     .login-form {
-      padding: 42px 44px 36px;
+      padding: 44px 46px 38px;
     }
     .login-form input {
       min-height: 44px;
-      border-radius: 8px;
+      border-radius: 10px;
       background: #fff;
     }
     .login-role-tabs {
@@ -78,17 +138,18 @@
       margin: 24px 0;
       padding: 4px;
       border: 1px solid #e2e8f0;
-      border-radius: 10px;
+      border-radius: 12px;
       background: #f8fafc;
     }
     .login-role-tabs button {
-      border-radius: 7px;
+      border-radius: 8px;
     }
-    @media (max-width: 700px) {
+
+    @media (max-width: 720px) {
       body.login-mode #app-root { align-items: flex-start; padding-top: 1rem; }
-      .login-shell { grid-template-columns: 1fr; max-width: 480px; }
+      .login-shell { grid-template-columns: 1fr; max-width: 480px; border-radius: 18px; }
       .login-brand { min-height: auto; padding: 22px 24px; flex-direction: row; align-items: center; }
-      .login-brand-logo { width: 58px; height: 58px; }
+      .login-brand-logo { width: 58px; height: 58px; border-radius: 12px; }
       .login-brand-copy { text-align: right; }
       .login-brand-copy h2 { font-size: 16px; }
       .login-brand-copy p { display: none; }
@@ -96,30 +157,35 @@
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 font-sans min-h-screen flex flex-col antialiased">
-  <!-- Header & Bilah Status Global -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+<body class="text-slate-900 font-sans min-h-screen flex flex-col antialiased">
+  <!-- Header & Bilah Status Global (Glassmorphic Sticky Header) -->
+  <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-30 shadow-xs">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <img src="./assets/kmp-logo.svg" alt="Logo Koperasi Merah Putih" class="w-10 h-10 rounded-xl object-contain bg-white border border-slate-100 shadow-sm p-1" />
+      <div class="flex items-center gap-3.5">
+        <div class="relative">
+          <img src="./assets/kmp-logo.svg" alt="Logo Koperasi Merah Putih" class="w-10 h-10 rounded-xl object-contain bg-white border border-slate-200/80 shadow-xs p-1" />
+        </div>
         <div>
-          <div class="font-extrabold text-sm sm:text-base text-slate-900 leading-tight">Koperasi Merah Putih Padalarang</div>
-          <div class="text-[11px] text-slate-500">Sistem Informasi, Kasir POS &amp; SHU Terpadu</div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-sm sm:text-base text-slate-900 tracking-tight leading-tight">Koperasi Merah Putih Padalarang</span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-merah-50 text-merah-800 border border-merah-200/70">KDKMP</span>
+          </div>
+          <div class="text-[11px] text-slate-500 font-medium">Sistem Informasi, Kasir POS &amp; Transparansi SHU Terpadu</div>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <span id="connection-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+      <div class="flex flex-wrap items-center gap-2.5 text-xs">
+        <span id="connection-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs">
           <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Online &bull; Tersimpan Lokal
         </span>
-        <span id="storage-sync-info" class="hidden md:inline-block text-[11px] text-slate-500 px-2"></span>
+        <span id="storage-sync-info" class="hidden md:inline-block text-[11px] text-slate-500 font-medium px-2"></span>
         <div id="header-user-controls" class="flex items-center gap-2"></div>
       </div>
     </div>
   </header>
 
   <!-- Kontainer Utama Aplikasi -->
-  <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6"></main>
+  <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-7"></main>
 
   <!-- Toast Notification -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
@@ -129,13 +195,13 @@
     <div id="modal-box" class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90vh] overflow-y-auto overflow-x-hidden my-auto"></div>
   </div>
 
-  <script src="./scripts/core.js"></script>
-  <script src="./scripts/operations.js"></script>
+  <script src="./scripts/corev-1.js"></script>
+  <script src="./scripts/operations_v-1.js"></script>
   <script src="./scripts/members.js"></script>
   <script src="./scripts/pos.js"></script>
   <script src="./scripts/manager.js"></script>
   <script src="./scripts/loans-inventory.js"></script>
-  <script src="./scripts/governance.js"></script>
+  <script src="./scripts/governance_v1.js"></script>
   <script src="./scripts/member-portal.js"></script>
 </body>
 </html>
