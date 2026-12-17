@@ -626,3 +626,51 @@
       `;
     }
 
+/* ===== NOTIFIKASI OTOMATIS VIA WHATSAPP ===== */
+function getOverdueLoansForWA() {
+  const alerts = [];
+  (appState.members || []).forEach((m) => {
+    if (m.statusKeanggotaan !== 'Aktif') return;
+    (m.loans || []).forEach((loan) => {
+      (loan.installments || []).forEach((inst) => {
+        if (inst.status !== 'Lunas') {
+          const st = classifyInstallmentStatus(inst);
+          if (st.code === 'MANDET' || st.code === 'TOLERANSI' || st.code === 'JATUH_TEMPO_SEGERA') {
+            alerts.push({ member: m, loan, installment: inst, status: st, phone: m.noHp });
+          }
+        }
+      });
+    });
+  });
+  return alerts;
+}
+function getShuReadyMembers() {
+  const list = [];
+  (appState.members || []).forEach((m) => {
+    if (m.statusKeanggotaan !== 'Aktif') return;
+    const st = evaluateMemberShuStatus(m);
+    const est = calculateMemberEstimatedShu(m);
+    const already = appState.shuDisbursements && appState.shuDisbursements[m.id];
+    if (!st.isDibekukan && est.totalShu > 0 && !already) {
+      list.push({ member: m, est, phone: m.noHp });
+    }
+  });
+  return list;
+}
+function buildLoanReminderWAText(item) {
+  const m = item.member;
+  const inst = item.installment;
+  return [`*PENGINGAT CICILAN PINJAMAN — KOPERASI MERAH PUTIH PADALARANG*`, `Halo ${m.namaLengkap} (${m.nomorAnggota}),`, `Cicilan pinjaman Anda:`, `• Pinjaman : ${item.loan.id}`, `• Cicilan  : #${inst.nomor}`, `• Nominal  : ${formatRupiah(inst.nominal)}`, `• Jatuh Tempo : ${inst.jatuhTempo}`, `• Status   : ${item.status.label}`, ``, `Silakan segera melunasi ke Pengurus koperasi agar SHU Anda tidak dibekukan.`, `Terima kasih.`].join('\n');
+}
+function buildShuReadyWAText(item) {
+  const m = item.member;
+  const est = item.est;
+  return [`*INFO SHU SIAP CAIR — KOPERASI MERAH PUTIH PADALARANG*`, `Halo ${m.namaLengkap} (${m.nomorAnggota}),`, `Estimasi Bagian Hasil (SHU) tahun buku ${appState.meta.tahunBukuAktif} Anda telah siap dicairkan:`, `• Estimasi SHU : ${formatRupiah(est.totalShu)}`, `  - Jasa Modal : ${formatRupiah(est.jasaModal)}`, `  - Jasa Usaha  : ${formatRupiah(est.jasaUsaha)}`, ``, `Silakan hubungi Pengurus untuk pencairan SHU (Tunai atau Simpanan Sukarela).`, `Terima kasih.`].join('\n');
+}
+function sendReminderWA(phone, text) { window.open(`https://wa.me/${normalizeWaPhone(phone)}?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); }
+function renderPengurusWANotificationSection() {
+  const overdue = getOverdueLoansForWA();
+  const shuReady = getShuReadyMembers();
+  const total = overdue.length + shuReady.length;
+  return `<div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5 text-xs sm:text-sm"><div class="flex items-center justify-between gap-3"><div><div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-bold mb-2">NOTIFIKASI OTOMATIS VIA WHATSAPP</div><h2 class="text-lg font-extrabold text-slate-900">Pengingat PINJAMAN &amp; SHU</h2><p class="text-slate-500">Klik tombol di bawah untuk membuka WhatsApp dan mengirim pengingat ke anggota terkait.</p></div><span class="px-3 py-1 rounded-full bg-merah-100 text-merah-800 font-bold text-sm">${total} Anggota Perlu Kontak</span></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-4"><div class="bg-amber-50 border border-amber-200 rounded-2xl p-4"><div class="flex items-center gap-2 mb-3"><i data-lucide="alert-circle" class="w-5 h-5 text-amber-700"></i><span class="font-bold text-amber-900 text-sm">Cicilan Pinjaman Terlambat / Segera Jatuh Tempo (${overdue.length})</span></div>${overdue.length === 0 ? `<div class="text-center text-slate-400 text-xs py-4">Semua anggota lancar membayar cicilan.</div>` : overdue.map((item) => `<div class="p-3 rounded-xl bg-white border border-amber-200 mb-3"><div class="font-bold text-slate-900 text-sm">${escapeHtml(item.member.namaLengkap)} <span class="font-mono text-[10px] text-slate-500">(${item.member.nomorAnggota})</span></div><div class="text-[11px] text-slate-600">${item.loan.id} • Cicilan #${item.installment.nomor}</div><div class="text-sm font-bold text-merah-700 mt-1">${formatRupiah(item.installment.nominal)}</div><div class="text-[10px] text-slate-500 mt-1">Jatuh tempo: ${item.installment.jatuhTempo}</div><button onclick="sendReminderWA('${escapeHtml(item.phone)}', buildLoanReminderWAText(${JSON.stringify(item).replace(/"/g, '&quot;')}))" class="w-full mt-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer">Kirim Pengingat WA</button></div>`).join('')}</div><div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4"><div class="flex items-center gap-2 mb-3"><i data-lucide="award" class="w-5 h-5 text-emerald-700"></i><span class="font-bold text-emerald-900 text-sm">SHU Siap Dicairkan (${shuReady.length})</span></div>${shuReady.length === 0 ? `<div class="text-center text-slate-400 text-xs py-4">Tidak ada anggota yang SHU-nya siap cair saat ini.</div>` : shuReady.map((item) => `<div class="p-3 rounded-xl bg-white border border-emerald-200 mb-3"><div class="font-bold text-slate-900 text-sm">${escapeHtml(item.member.namaLengkap)} <span class="font-mono text-[10px] text-slate-500">(${item.member.nomorAnggota})</span></div><div class="text-sm font-bold text-emerald-700 mt-1">Estimasi SHU: ${formatRupiah(item.est.totalShu)}</div><div class="text-[10px] text-slate-500 mt-1">Jasa Modal ${formatRupiah(item.est.jasaModal)} + Jasa Usaha ${formatRupiah(item.est.jasaUsaha)}</div><button onclick="sendReminderWA('${escapeHtml(item.phone)}', buildShuReadyWAText(item))" class="w-full mt-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer">Kirim Info WA</button></div>`).join('')}</div></div></div>`;
+}

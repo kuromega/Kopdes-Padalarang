@@ -282,9 +282,6 @@
         jumlahPencairan: Object.keys(disbursements).length,
         totalNominalPencairan,
         saldoKasSeharusnya: tr.saldoSeharusnyaAda,
-        // Bagian saldo kas yang berasal dari data yang di-reset di bawah ini
-        kasBawaan: Number(rt.omzetAkumulasi || 0) + Number(rt.basisShuAwal || 0)
-          - Number(rt.totalOperasional || 0) - Number(tr.totalPencairanShuKeluar || 0),
         rincianPengeluaran: [...(appState.operationalExpenses || [])]
       });
 
@@ -295,9 +292,6 @@
       });
 
       // Reset transaksi & pencairan SHU tahun buku lama agar perhitungan SHU tahun buku baru dimulai bersih dari 0
-      // Tandai sebagai terhapus agar tidak muncul lagi (dan terhitung dobel) saat sinkronisasi cloud
-      (appState.transactions || []).forEach((t) => recordTombstone('transactions', t.id));
-      (appState.operationalExpenses || []).forEach((x) => recordTombstone('operationalExpenses', x.id));
       appState.transactions = [];
       appState.operationalExpenses = [];
       appState.shuDisbursements = {};
@@ -544,12 +538,10 @@
           showToast(`Save point "${label}" berhasil disimpan di perangkat.`, 'success');
           renderApp();
         }
-        return true;
       } catch (e) {
         if (!options.silent) {
           showToast('Gagal membuat save point lokal.', 'error');
         }
-        return false;
       }
     }
 
@@ -611,36 +603,6 @@
     }
 
     function resetAllDataToInitial() {
-      openModal(`
-        <div class="bg-merah-800 text-white px-6 py-4">
-          <h3 class="font-bold text-base">Reset ke Data Awal</h3>
-        </div>
-        <form onsubmit="submitResetAllData(event)" class="p-6 space-y-3 text-xs">
-          <p class="text-slate-700">Semua data anggota, simpanan, pinjaman, stok, dan transaksi akan <strong>diganti dengan data awal (contoh)</strong>, termasuk yang tersinkron ke cloud. Sebelum reset, sistem akan membuat save point otomatis di perangkat ini.</p>
-          <div>
-            <label class="block font-bold mb-1">Ketik <span class="font-mono text-merah-700">RESET</span> untuk konfirmasi</label>
-            <input type="text" id="reset-confirm-word" autocomplete="off" placeholder="RESET" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono uppercase" />
-          </div>
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal(true)" class="px-4 py-2 rounded-xl border border-slate-300 cursor-pointer">Batal</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-merah-700 text-white font-bold cursor-pointer">Reset Data</button>
-          </div>
-        </form>
-      `, { closable: true, maxWidth: 'max-w-md' });
-    }
-
-    function submitResetAllData(e) {
-      e.preventDefault();
-      const word = (document.getElementById('reset-confirm-word')?.value || '').trim().toUpperCase();
-      if (word !== 'RESET') {
-        showToast('Ketik kata RESET untuk mengonfirmasi.', 'error');
-        return;
-      }
-      if (!createLocalSavePoint('Otomatis sebelum Reset Data', { silent: true })) {
-        showToast('Reset dibatalkan: save point cadangan gagal dibuat. Unduh Backup (.JSON) dulu.', 'error');
-        return;
-      }
-      closeModal(true);
       appState = createInitialData();
       saveAppState();
       showToast('Seluruh data aplikasi telah di-reset ke data awal.', 'warning');
@@ -744,30 +706,12 @@
     }
 
     function renderPengurusPortal() {
-      const pendingCount = (appState.pendingRegistrations || []).length;
-      const alertCount = collectFraudAlerts().length;
-
-      return `
-        <div class="space-y-5">
-          <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-merah-700 text-white text-[11px] font-bold mb-2">
-                PORTAL PENGURUS UTAMA KOPERASI
-              </div>
-              <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Dasbor Tata Kelola, Keuangan &amp; SHU</h1>
-              <p class="text-xs text-slate-500 mt-1">Tahun Buku Aktif: <strong>${appState.meta.tahunBukuAktif}</strong> &bull; Tutup Buku: <strong>${escapeHtml(appState.meta.tanggalTutupBuku)}</strong></p>
-            </div>
-            <div class="flex flex-wrap gap-2 text-xs">
-              <div class="px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200">
-                <div class="text-[10px] text-slate-500">Total Anggota</div>
-                <div class="font-extrabold text-sm text-slate-900">${(appState.members || []).length} Orang</div>
-              </div>
-              <div class="px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200">
-                <div class="text-[10px] text-amber-800">Menunggu Verifikasi</div>
-                <div class="font-extrabold text-sm text-amber-950">${pendingCount} Calon</div>
-              </div>
-            </div>
-          </div>
+  const pendingCount = (appState.pendingRegistrations || []).length;
+  const alertCount = collectFraudAlerts().length;
+  const overdueCount = getOverdueLoansForWA().length;
+  const shuReadyCount = getShuReadyMembers().length;
+  return `<div class="space-y-4 text-xs sm:text-sm"><div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4"><div><div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-merah-700 text-white text-[11px] font-bold mb-2">PORTAL PENGURUS UTAMA KOPERASI</div><h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Tata Kelola, Keuangan &amp; SHU</h1><p class="text-slate-500 mt-1">Tahun Buku Aktif: <strong>${appState.meta.tahunBukuAktif}</strong> &bull; Tutup Buku: <strong>${escapeHtml(appState.meta.tanggalTutupBuku)}</strong></p></div><div class="flex flex-wrap gap-2 text-xs"><div class="px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200"><div class="text-[10px] text-slate-500">Total Anggota</div><div class="font-extrabold text-sm text-slate-900">${(appState.members || []).length} Orang</div></div><div class="px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200"><div class="text-[10px] text-amber-800">Menunggu Verifikasi</div><div class="font-extrabold text-sm text-amber-950">${pendingCount} Calon</div></div>${overdueCount > 0 ? `<div class="px-4 py-2.5 rounded-2xl bg-merah-50 border border-merah-200"><div class="text-[10px] text-merah-800">Cicilan Terlambat</div><div class="font-extrabold text-sm text-merah-900">${overdueCount} Anggota</div></div>` : ''}${shuReadyCount > 0 ? `<div class="px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] text-emerald-800">SHU Siap Cair</div><div class="font-extrabold text-sm text-emerald-900">${shuReadyCount} Anggota</div></div>` : ''}</div></div>${renderPengurusTreasuryControlCard()}${(overdueCount > 0 || shuReadyCount > 0) ? renderPengurusWANotificationSection() : ''}<div class="flex flex-wrap gap-3">${[{ id: 'anggota', label: 'Data Anggota', icon: 'users', color: 'bg-slate-900' }, { id: 'persetujuan', label: `Persetujuan Baru (${pendingCount})`, icon: 'user-check', color: 'bg-emerald-700' }, { id: 'akun', label: 'Akun &amp; Password', icon: 'lock', color: 'bg-slate-800' }, { id: 'pinjaman', label: 'Simpanan &amp; Pinjaman', icon: 'credit-card', color: 'bg-merah-700' }, { id: 'shu-rat', label: 'RAT &amp; Pencairan SHU', icon: 'award', color: 'bg-emerald-700' }, { id: 'kasir', label: 'Kasir POS', icon: 'shopping-cart', color: 'bg-slate-800' }, { id: 'stok-retur', label: 'Stok &amp; Retur', icon: 'package', color: 'bg-blue-700' }, { id: 'riwayat-shift', label: 'Riwayat Shift', icon: 'clock', color: 'bg-amber-700' }, { id: 'anti-fraud', label: `Anti-Fraud (${alertCount})`, icon: 'shield-alert', color: 'bg-merah-600' }, { id: 'backup', label: 'Backup &amp; Cloud', icon: 'download', color: 'bg-slate-700' }].map((t) => `<button type="button" onclick="pengurusActiveTab = '${t.id}'; renderApp();" class="flex-1 min-w-[140px] px-4 py-3.5 rounded-2xl font-extrabold cursor-pointer shadow-sm flex items-center justify-center gap-2 ${pengurusActiveTab === t.id ? `${t.color} text-white` : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'}"><i data-lucide="${t.icon}" class="w-5 h-5"></i><span>${t.label}</span></button>`).join('')}</div>${pengurusActiveTab === 'anggota' ? renderPengurusMembersSection() : ''}${pengurusActiveTab === 'persetujuan' ? renderPengurusPersetujuanAnggotaSection() : ''}${pengurusActiveTab === 'akun' ? renderPengurusAkunPasswordSection() : ''}${pengurusActiveTab === 'pinjaman' ? renderPengurusLoansSection() : ''}${pengurusActiveTab === 'shu-rat' ? renderPengurusShuRatSection() : ''}${pengurusActiveTab === 'kasir' ? renderKasirPosSection() : ''}${pengurusActiveTab === 'stok-retur' ? renderPengurusStokReturSection() : ''}${pengurusActiveTab === 'riwayat-shift' ? renderPengurusShiftHistorySection() : ''}${pengurusActiveTab === 'anti-fraud' ? renderPengurusAntiFraudSection() : ''}${pengurusActiveTab === 'backup' ? renderPengurusBackupSection() : ''}</div>`;
+}
 
           ${renderPengurusTreasuryControlCard()}
 
