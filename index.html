@@ -4,13 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Koperasi Merah Putih Padalarang — Sistem Informasi &amp; Kasir Terpadu</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script src="./tailwind.config.js"></script>
   <style>
     :root {
       color-scheme: light;
@@ -156,6 +154,7 @@
       .login-form { padding: 28px 24px 24px; }
     }
   </style>
+  <link rel="stylesheet" href="./tailwind.css" />
 </head>
 <body class="text-slate-900 font-sans min-h-screen flex flex-col antialiased">
   <!-- Header & Bilah Status Global (Glassmorphic Sticky Header) -->
@@ -195,13 +194,13 @@
     <div id="modal-box" class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90vh] overflow-y-auto overflow-x-hidden my-auto"></div>
   </div>
 
-  <script src="./scripts/core.js"></script>
-  <script src="./scripts/operations.js"></script>
+  <script src="./scripts/corev-1.js"></script>
+  <script src="./scripts/operations_v-1.js"></script>
   <script src="./scripts/members.js"></script>
   <script src="./scripts/pos.js"></script>
   <script src="./scripts/manager.js"></script>
   <script src="./scripts/loans-inventory.js"></script>
-  <script src="./scripts/governance.js"></script>
+  <script src="./scripts/governance_v1.js"></script>
   <script src="./scripts/member-portal.js"></script>
 </body>
 </html>
