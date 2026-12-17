@@ -3,55 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Koperasi Merah Putih Padalarang — Sistem Informasi &amp; Kasir Terpadu</title>
+  <title>Koperasi Merah Putih Padalarang</title>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./tailwind.css" />
   <link rel="stylesheet" href="./ramah-ortu.css" />
   <link rel="icon" type="image/svg+xml" href="./assets/kmp-logo.svg" />
 </head>
 <body class="text-slate-900 font-sans min-h-screen flex flex-col antialiased">
-  <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-30 shadow-xs">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+  <header class="sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="relative shrink-0">
-          <img src="./assets/kmp-logo.svg" alt="Logo Koperasi Merah Putih" class="w-11 h-11 rounded-xl object-contain bg-white border border-slate-200/80 shadow-xs p-1" />
-        </div>
+        <img src="./assets/kmp-logo.svg" alt="Logo Koperasi Merah Putih" class="w-9 h-9 rounded-lg object-contain bg-white" />
         <div>
           <div class="flex items-center gap-2">
-            <span class="font-extrabold text-base text-slate-900 tracking-tight leading-tight">Koperasi Merah Putih Padalarang</span>
-            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-merah-50 text-merah-800 border border-merah-200/70">KDKMP</span>
+            <span class="font-bold text-sm sm:text-base text-slate-900 tracking-tight leading-tight">Koperasi Merah Putih Padalarang</span>
           </div>
-          <div class="text-[11px] text-slate-600 font-medium">Sistem Informasi, Kasir &amp; Transparansi SHU</div>
+          <div class="text-[11px] text-slate-500">Sistem Informasi &amp; Kasir Terpadu</div>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2 text-xs">
-        <button type="button" id="btn-font-besar" class="kmp-font-toggle" title="Perbesar / Normalkan ukuran huruf">A+ Huruf Besar</button>
-        <span id="connection-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs">
-          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Online &bull; Tersimpan Lokal
-        </span>
-        <span id="storage-sync-info" class="hidden md:inline-block text-[11px] text-slate-500 font-medium px-2"></span>
+        <button type="button" id="btn-font-besar" class="kmp-font-toggle" title="Perbesar ukuran huruf">A+ Huruf Besar</button>
+        <span id="connection-badge" class="kmp-status-pill ok">Online</span>
+        <span id="storage-sync-info" class="hidden md:inline-block text-[11px] text-slate-500 px-1"></span>
         <div id="header-user-controls" class="flex items-center gap-2"></div>
       </div>
     </div>
   </header>
 
-  <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7"></main>
+  <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5"></main>
 
-  <nav id="kmp-bottom-nav" class="hidden-nav" aria-label="Menu Navigasi Bawah HP"></nav>
+  <nav id="kmp-bottom-nav" class="hidden-nav" aria-label="Navigasi Bawah HP"></nav>
 
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-  <div id="modal-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
-    <div id="modal-box" class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[92vh] overflow-y-auto overflow-x-hidden my-auto"></div>
+  <div id="modal-backdrop" class="fixed inset-0 bg-slate-900/50 z-40 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div id="modal-box" class="bg-white rounded-xl border border-slate-200 w-full max-w-xl max-h-[92vh] overflow-y-auto overflow-x-hidden my-auto"></div>
   </div>
 
   <script>
-    // Toggle Huruf Besar
     (function () {
       const btn = document.getElementById('btn-font-besar');
       const KEY = 'kmp_font_besar_v1';
@@ -66,7 +60,6 @@
       });
     })();
 
-    // Auto-hide header di mode HP saat di-scroll ke bawah
     (function () {
       function handleHeaderOnScroll() {
         if (window.innerWidth > 768) { document.body.classList.remove('header-hidden'); return; }
@@ -79,11 +72,10 @@
       window.addEventListener('DOMContentLoaded', handleHeaderOnScroll);
     })();
 
-    // Navigasi Bawah Khusus HP
     (function () {
       function goTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
       function scrollToHeading(keyword) {
-        const target = Array.from(document.querySelectorAll('h1, h2, h3, div.font-extrabold'))
+        const target = Array.from(document.querySelectorAll('h1, h2, h3, div.font-extrabold, div.font-bold'))
           .find(el => el.textContent && el.textContent.toLowerCase().includes(keyword.toLowerCase()));
         if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' }); else goTop();
       }

@@ -1,53 +1,91 @@
 /* =========================================================
-   MODE RAMAH ORANG TUA, HP & TABLET KASIR (v3.2)
-   Koperasi Merah Putih Padalarang
-   Termasuk:
-   - Perbaikan ukuran logo di Login & Header
-   - Auto-hide Header di mode HP saat di-scroll ke bawah
-   - Layout Tablet Kasir (Landscape vs Portrait)
-   - Status Cloud/Offline & Penguncian Tutup Shift Saat Offline
-   - Panel Ringkasan Performa & Rekomendasi Stok Manajer
+   KOPERASI MERAH PUTIH PADALARANG — SISTEM DESAIN PROFESIONAL (v4.0)
+   Estetika: Clean, Corporate, Neutral, Crisp (Ala SaaS / Perbankan Modern)
+   - Palet warna terbatas & tenang: Slate/Neutral + Aksen Merah Marun Koperasi (#9f1d2d)
+   - Tanpa emoji, tanpa warna-warni berlebihan, tanpa shadow tebal
+   - Tetap ramah mata & jari (30-55 tahun), HP, dan Tablet Kasir
    ========================================================= */
 
 :root {
   --kmp-scale: 1;
-  --kmp-bottom-nav-h: 76px;
+  --kmp-bottom-nav-h: 64px;
+  --kmp-bg: #f8fafc;
+  --kmp-surface: #ffffff;
+  --kmp-border: #e2e8f0;
+  --kmp-border-strong: #cbd5e1;
+  --kmp-text: #0f172a;
+  --kmp-text-muted: #475569;
+  --kmp-text-subtle: #64748b;
+  --kmp-primary: #9f1d2d;
+  --kmp-primary-hover: #7f1522;
+  --kmp-primary-soft: #fef2f2;
+  --kmp-success: #047857;
+  --kmp-success-soft: #ecfdf5;
+  --kmp-warning: #b45309;
+  --kmp-warning-soft: #fffbeb;
+  --kmp-danger: #b91c1c;
+  --kmp-danger-soft: #fef2f2;
+  --kmp-radius: 10px;
+  --kmp-radius-lg: 12px;
 }
 
 html.font-besar {
-  --kmp-scale: 1.12;
+  --kmp-scale: 1.1;
 }
 
 html {
-  font-size: calc(16px * var(--kmp-scale)) !important;
+  font-size: calc(15px * var(--kmp-scale)) !important;
   -webkit-text-size-adjust: 100%;
+  background-color: var(--kmp-bg);
 }
 
 body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
-  line-height: 1.55 !important;
-  color: #0f172a !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  line-height: 1.5 !important;
+  color: var(--kmp-text) !important;
+  background-color: var(--kmp-bg) !important;
+  background-image: none !important;
+  -webkit-font-smoothing: antialiased;
 }
 
-.text-\[10px\] { font-size: 0.78rem !important; line-height: 1.35 !important; }
-.text-\[11px\] { font-size: 0.84rem !important; line-height: 1.4 !important; }
-.text-xs { font-size: 0.94rem !important; line-height: 1.5 !important; }
-.text-sm { font-size: 1.02rem !important; line-height: 1.5 !important; }
-.text-base { font-size: 1.15rem !important; }
-.text-lg { font-size: 1.3rem !important; }
-.text-xl { font-size: 1.45rem !important; }
-.text-2xl { font-size: 1.65rem !important; }
+/* Skala tipografi rapi & konsisten */
+.text-\[10px\] { font-size: 0.75rem !important; line-height: 1.35 !important; }
+.text-\[11px\] { font-size: 0.8rem !important; line-height: 1.4 !important; }
+.text-xs { font-size: 0.86rem !important; line-height: 1.45 !important; }
+.text-sm { font-size: 0.94rem !important; line-height: 1.5 !important; }
+.text-base { font-size: 1.05rem !important; }
+.text-lg { font-size: 1.18rem !important; }
+.text-xl { font-size: 1.32rem !important; }
+.text-2xl { font-size: 1.5rem !important; }
 
+/* Kontainer kartu bersih, border tipis, tanpa bayangan berlebihan */
+.rounded-3xl,
+.rounded-2xl {
+  border-radius: var(--kmp-radius-lg) !important;
+}
+.shadow-2xl,
+.shadow-xl,
+.shadow-lg {
+  box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+}
+.shadow-md,
+.shadow-sm,
+.shadow-xs {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+/* Tombol & Kontrol Form */
 button,
 a[class*="px-"],
 label[class*="cursor-pointer"] {
-  min-height: 44px;
+  min-height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  font-weight: 700 !important;
-  letter-spacing: 0.01em;
+  font-weight: 600 !important;
+  letter-spacing: -0.005em;
+  border-radius: 8px;
 }
 
 input[type="text"],
@@ -58,83 +96,172 @@ input[type="number"],
 input[type="date"],
 select,
 textarea {
-  min-height: 48px !important;
-  font-size: 1rem !important;
-  padding: 0.65rem 0.9rem !important;
-  border-width: 1.5px !important;
-  border-color: #94a3b8 !important;
-  border-radius: 12px !important;
-  color: #0f172a !important;
+  min-height: 42px !important;
+  font-size: 0.95rem !important;
+  padding: 0.5rem 0.75rem !important;
+  border: 1px solid var(--kmp-border-strong) !important;
+  border-radius: 8px !important;
+  color: var(--kmp-text) !important;
   background-color: #ffffff !important;
 }
-
+input:focus, select:focus, textarea:focus {
+  outline: none !important;
+  border-color: var(--kmp-primary) !important;
+  box-shadow: 0 0 0 3px rgba(159, 29, 45, 0.12) !important;
+}
 input::placeholder,
 textarea::placeholder {
-  color: #64748b !important;
+  color: #94a3b8 !important;
 }
 
 label {
-  font-size: 0.92rem !important;
-  color: #1e293b !important;
-  margin-bottom: 0.35rem !important;
+  font-size: 0.85rem !important;
+  font-weight: 600 !important;
+  color: #334155 !important;
+  margin-bottom: 0.25rem !important;
 }
 
-table { font-size: 0.9rem !important; }
-table th { padding: 0.85rem 0.75rem !important; font-size: 0.8rem !important; color: #334155 !important; white-space: nowrap; }
-table td { padding: 0.9rem 0.75rem !important; vertical-align: middle; }
+/* Tabel profesional (ala laporan keuangan) */
+table {
+  font-size: 0.88rem !important;
+  border-collapse: collapse !important;
+  width: 100%;
+}
+table thead th {
+  padding: 0.7rem 0.75rem !important;
+  font-size: 0.76rem !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #475569 !important;
+  background-color: #f8fafc !important;
+  border-bottom: 1px solid var(--kmp-border) !important;
+  white-space: nowrap;
+}
+table tbody td {
+  padding: 0.75rem 0.75rem !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  vertical-align: middle;
+  color: #1e293b;
+}
+table tbody tr:hover {
+  background-color: #f8fafc !important;
+}
 
+/* Header minimalis & solid */
 header {
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08) !important;
-  transition: transform 0.28s ease, opacity 0.28s ease !important;
+  background: #ffffff !important;
+  border-bottom: 1px solid var(--kmp-border) !important;
+  box-shadow: none !important;
+  transition: transform 0.24s ease, opacity 0.24s ease !important;
   will-change: transform;
 }
 
 .kmp-font-toggle {
-  min-height: 40px !important;
-  padding: 0.35rem 0.75rem !important;
-  border-radius: 9999px !important;
-  border: 1.5px solid #cbd5e1 !important;
-  background: #f8fafc !important;
-  color: #0f172a !important;
-  font-size: 0.88rem !important;
-  font-weight: 800 !important;
+  min-height: 36px !important;
+  padding: 0.3rem 0.7rem !important;
+  border-radius: 6px !important;
+  border: 1px solid var(--kmp-border-strong) !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
   cursor: pointer;
 }
-.kmp-font-toggle:hover,
+.kmp-font-toggle:hover {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+}
 .kmp-font-toggle.active {
-  background: #9f1d2d !important;
-  border-color: #9f1d2d !important;
+  background: var(--kmp-primary) !important;
+  border-color: var(--kmp-primary) !important;
   color: #ffffff !important;
 }
 
 /* =========================================================
-   PERBAIKAN UKURAN LOGO DI LOGIN & HEADER
+   HALAMAN LOGIN PROFESIONAL (Split Layout Bersih)
    ========================================================= */
+body.login-mode {
+  background-color: #f1f5f9 !important;
+}
+body.login-mode #app-root {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 64px);
+  padding: 2rem 1rem;
+}
+.login-shell {
+  width: min(880px, 100%) !important;
+  display: grid;
+  grid-template-columns: 40% 60%;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid var(--kmp-border);
+  border-radius: 12px !important;
+  box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08) !important;
+}
+.login-brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 480px;
+  padding: 36px 32px;
+  color: #ffffff;
+  background: #7f1d1d !important;
+}
+.login-brand::after { display: none !important; }
 .login-brand-logo,
 img[src*="kmp-logo"] {
-  width: 72px !important;
-  height: 72px !important;
-  max-width: 72px !important;
-  max-height: 72px !important;
+  width: 60px !important;
+  height: 60px !important;
+  max-width: 60px !important;
+  max-height: 60px !important;
   object-fit: contain !important;
   flex-shrink: 0 !important;
   display: block !important;
+  border-radius: 10px !important;
+  background: #ffffff;
+  padding: 6px;
 }
-
 header img[src*="kmp-logo"] {
-  width: 44px !important;
-  height: 44px !important;
-  max-width: 44px !important;
-  max-height: 44px !important;
+  width: 38px !important;
+  height: 38px !important;
+  max-width: 38px !important;
+  max-height: 38px !important;
+  padding: 3px;
+  border: 1px solid var(--kmp-border) !important;
+}
+.login-form {
+  padding: 40px 42px;
+}
+.login-role-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin: 20px 0;
+  padding: 4px;
+  border: 1px solid var(--kmp-border);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+.login-role-tabs button {
+  min-height: 38px !important;
+  border-radius: 6px !important;
+  font-size: 0.85rem !important;
 }
 
 @media (max-width: 720px) {
-  .login-brand-logo {
-    width: 52px !important;
-    height: 52px !important;
-    max-width: 52px !important;
-    max-height: 52px !important;
-  }
+  body.login-mode #app-root { align-items: flex-start; padding-top: 1rem; }
+  .login-shell { grid-template-columns: 1fr; max-width: 460px; }
+  .login-brand { min-height: auto; padding: 18px 20px; flex-direction: row; align-items: center; gap: 12px; }
+  .login-brand-logo { width: 46px !important; height: 46px !important; max-width: 46px !important; max-height: 46px !important; }
+  .login-brand-copy { text-align: right; }
+  .login-brand-copy h2 { font-size: 15px; }
+  .login-brand-copy p { display: none; }
+  .login-form { padding: 24px 20px; }
+  .login-role-tabs { grid-template-columns: repeat(2, 1fr) !important; gap: 6px !important; }
 }
 
 /* =========================================================
@@ -149,111 +276,141 @@ header img[src*="kmp-logo"] {
 }
 
 /* =========================================================
-   STATUS SINKRONISASI CLOUD / LOKAL DI HALAMAN KASIR
+   TOOLBAR STATUS CLOUD & PRINTER THERMAL (Ringkas & Rapi)
    ========================================================= */
 #kmp-sync-banner {
-  border-radius: 14px;
+  border-radius: var(--kmp-radius);
   padding: 10px 14px;
-  margin-bottom: 12px;
-  font-size: 0.88rem;
-  font-weight: 700;
+  margin-bottom: 10px;
+  font-size: 0.84rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border: 2px solid #e2e8f0;
-  background: #f8fafc;
-  color: #0f172a;
+  border: 1px solid var(--kmp-border);
+  border-left-width: 4px;
+  background: #ffffff;
+  color: var(--kmp-text);
 }
-#kmp-sync-banner.is-cloud-ok { background: #f0fdf4; border-color: #86efac; color: #14532d; }
-#kmp-sync-banner.is-local-pending { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
-#kmp-sync-banner.is-offline { background: #fef2f2; border-color: #fca5a5; color: #7f1d1d; }
-.kmp-shift-locked { opacity: 0.55 !important; cursor: not-allowed !important; filter: grayscale(0.4); }
+#kmp-sync-banner.is-cloud-ok { border-left-color: var(--kmp-success); }
+#kmp-sync-banner.is-local-pending { border-left-color: var(--kmp-warning); background: #fffdf7; }
+#kmp-sync-banner.is-offline { border-left-color: var(--kmp-danger); background: #fefafa; }
 
-/* =========================================================
-   BAR PRINTER THERMAL KHUSUS KASIR
-   ========================================================= */
+.kmp-status-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--kmp-border);
+  background: #f8fafc;
+  color: #334155;
+  white-space: nowrap;
+}
+.kmp-status-pill.ok { background: var(--kmp-success-soft); color: var(--kmp-success); border-color: #a7f3d0; }
+.kmp-status-pill.warn { background: var(--kmp-warning-soft); color: var(--kmp-warning); border-color: #fde68a; }
+.kmp-status-pill.err { background: var(--kmp-danger-soft); color: var(--kmp-danger); border-color: #fecaca; }
+
+.kmp-shift-locked { opacity: 0.5 !important; cursor: not-allowed !important; }
+
 #kmp-printer-bar {
   background: #ffffff;
-  border: 2px solid #e2e8f0;
-  border-radius: 16px;
-  padding: 12px 14px;
+  border: 1px solid var(--kmp-border);
+  border-radius: var(--kmp-radius);
+  padding: 10px 14px;
   margin-bottom: 14px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  gap: 8px;
 }
-#kmp-printer-bar.connected { border-color: #86efac; background: #f0fdf4; }
+#kmp-printer-bar.connected {
+  border-color: #a7f3d0;
+}
 .kmp-pbar-btn {
-  min-height: 42px !important;
-  padding: 6px 12px !important;
-  border-radius: 12px !important;
-  font-size: 0.85rem !important;
-  font-weight: 800 !important;
+  min-height: 36px !important;
+  padding: 4px 10px !important;
+  border-radius: 6px !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
   cursor: pointer;
-  border: 1.5px solid #cbd5e1;
-  background: #f8fafc;
-  color: #0f172a;
+  border: 1px solid var(--kmp-border-strong) !important;
+  background: #ffffff !important;
+  color: #334155 !important;
 }
-.kmp-pbar-btn.primary { background: #9f1d2d; border-color: #9f1d2d; color: #ffffff; }
-.kmp-pbar-btn.success { background: #047857; border-color: #047857; color: #ffffff; }
-.kmp-pbar-btn.secondary { background: #1e293b; border-color: #1e293b; color: #ffffff; }
+.kmp-pbar-btn:hover { background: #f8fafc !important; color: #0f172a !important; }
+.kmp-pbar-btn.primary {
+  background: var(--kmp-primary) !important;
+  border-color: var(--kmp-primary) !important;
+  color: #ffffff !important;
+}
+.kmp-pbar-btn.primary:hover { background: var(--kmp-primary-hover) !important; }
+.kmp-pbar-btn.secondary {
+  background: #0f172a !important;
+  border-color: #0f172a !important;
+  color: #ffffff !important;
+}
 
 /* =========================================================
-   PANEL INSIGHT & REKOMENDASI STOK MANAJER
+   PANEL PERFORMA & REKOMENDASI STOK MANAJER (Bersih, Ala ERP)
    ========================================================= */
 #kmp-manager-insights {
   background: #ffffff;
-  border: 2px solid #e2e8f0;
-  border-radius: 20px;
-  padding: 16px;
-  margin-bottom: 16px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  border: 1px solid var(--kmp-border);
+  border-radius: var(--kmp-radius-lg);
+  padding: 18px 20px;
+  margin-bottom: 18px;
 }
 .kmp-mi-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f1f5f9;
 }
 .kmp-mi-title {
-  font-size: 1.08rem;
-  font-weight: 800;
+  font-size: 1rem;
+  font-weight: 700;
   color: #0f172a;
+  letter-spacing: -0.01em;
+}
+.kmp-mi-sub {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin-top: 2px;
 }
 .kmp-mi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
 }
 .kmp-mi-card {
-  background: #f8fafc;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid var(--kmp-border);
+  border-radius: 8px;
   padding: 12px 14px;
 }
 .kmp-mi-card .label {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 .kmp-mi-card .value {
   font-size: 1.25rem;
-  font-weight: 800;
+  font-weight: 700;
   color: #0f172a;
-  margin-top: 2px;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
 }
 .kmp-mi-card .sub {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: #64748b;
   margin-top: 2px;
 }
@@ -261,67 +418,59 @@ header img[src*="kmp-logo"] {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 .kmp-mi-tab {
-  min-height: 38px !important;
+  min-height: 34px !important;
   padding: 4px 12px !important;
-  border-radius: 999px !important;
-  border: 1.5px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  border: 1px solid var(--kmp-border) !important;
   background: #f8fafc !important;
-  color: #334155 !important;
-  font-size: 0.82rem !important;
-  font-weight: 800 !important;
+  color: #475569 !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
   cursor: pointer;
 }
 .kmp-mi-tab.active {
-  background: #9f1d2d !important;
-  border-color: #9f1d2d !important;
+  background: #0f172a !important;
+  border-color: #0f172a !important;
   color: #ffffff !important;
 }
-.kmp-badge-tambah { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; padding: 3px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 800; white-space: nowrap; }
-.kmp-badge-pas { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 3px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 800; white-space: nowrap; }
-.kmp-badge-kurang { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; padding: 3px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 800; white-space: nowrap; }
+.kmp-badge-tambah { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 600; white-space: nowrap; }
+.kmp-badge-pas { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 600; white-space: nowrap; }
+.kmp-badge-kurang { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 600; white-space: nowrap; }
 
 /* =========================================================
-   KHUSUS TABLET KASIR: LANDSCAPE (Mendatar)
+   TABLET KASIR: LANDSCAPE (Mendatar) & PORTRAIT (Tegak)
    ========================================================= */
 @media (min-width: 768px) and (max-width: 1180px) and (orientation: landscape) {
-  #app-root { max-width: 100% !important; padding: 0.85rem 1rem 5.5rem !important; }
+  #app-root { max-width: 100% !important; padding: 0.85rem 1rem 4.5rem !important; }
   .lg\:grid-cols-12 {
     display: grid !important;
     grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
-    gap: 0.9rem !important;
+    gap: 1rem !important;
     align-items: start !important;
   }
   .lg\:col-span-7, .lg\:col-span-8 { grid-column: span 7 / span 7 !important; }
   .lg\:col-span-5, .lg\:col-span-4 {
     grid-column: span 5 / span 5 !important;
     position: sticky !important;
-    top: 76px !important;
-    max-height: calc(100vh - 96px) !important;
+    top: 72px !important;
+    max-height: calc(100vh - 90px) !important;
     overflow-y: auto !important;
   }
-  button { min-height: 46px !important; padding-left: 0.85rem !important; padding-right: 0.85rem !important; }
-  #modal-box { max-width: 82vw !important; }
 }
 
-/* =========================================================
-   KHUSUS TABLET KASIR: PORTRAIT (Tegak)
-   ========================================================= */
 @media (min-width: 641px) and (max-width: 1024px) and (orientation: portrait) {
-  #app-root { max-width: 100% !important; padding: 1rem 1rem 6rem !important; }
+  #app-root { max-width: 100% !important; padding: 1rem 1rem 5.5rem !important; }
   .lg\:grid-cols-12 { display: flex !important; flex-direction: column !important; gap: 1rem !important; }
   .lg\:col-span-7, .lg\:col-span-8, .lg\:col-span-5, .lg\:col-span-4 {
     width: 100% !important; position: static !important; max-height: none !important;
   }
-  button { min-height: 50px !important; }
-  #kmp-printer-bar { flex-direction: column; align-items: stretch; }
-  #modal-box { max-width: 94vw !important; }
 }
 
 /* =========================================================
-   NAVIGASI BAWAH DI HP (lebar <= 768px)
+   NAVIGASI BAWAH DI HP (Minimalis, Bersih)
    ========================================================= */
 #kmp-bottom-nav { display: none; }
 
@@ -334,64 +483,48 @@ header img[src*="kmp-logo"] {
     position: fixed;
     left: 0; right: 0; bottom: 0;
     z-index: 35;
-    background: rgba(255, 255, 255, 0.98);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-top: 2px solid #e2e8f0;
-    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.09);
-    padding: 6px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: #ffffff;
+    border-top: 1px solid var(--kmp-border);
+    padding: 4px 4px calc(6px + env(safe-area-inset-bottom, 0px));
     align-items: stretch;
     justify-content: space-around;
-    gap: 4px;
+    gap: 2px;
   }
   #kmp-bottom-nav.hidden-nav { display: none !important; }
   .kmp-bnav-btn {
     flex: 1 1 0;
-    min-height: 58px !important;
-    padding: 6px 4px !important;
-    border-radius: 14px !important;
-    border: 1.5px solid transparent !important;
+    min-height: 52px !important;
+    padding: 4px 2px !important;
+    border-radius: 6px !important;
+    border: none !important;
     background: transparent !important;
-    color: #475569 !important;
+    color: #64748b !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
     gap: 3px !important;
-    font-size: 0.72rem !important;
-    font-weight: 800 !important;
-    line-height: 1.15 !important;
-    text-align: center !important;
+    font-size: 0.7rem !important;
+    font-weight: 600 !important;
+    line-height: 1.1 !important;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
-  .kmp-bnav-btn svg { width: 22px !important; height: 22px !important; stroke-width: 2.2 !important; }
-  .kmp-bnav-btn.active { background: #fef2f2 !important; border-color: #fecaca !important; color: #991b1b !important; }
-  .kmp-bnav-btn.bnav-keluar { color: #7f1d1d !important; }
+  .kmp-bnav-btn svg { width: 20px !important; height: 20px !important; stroke-width: 1.9 !important; }
+  .kmp-bnav-btn.active { color: var(--kmp-primary) !important; background: var(--kmp-primary-soft) !important; }
+  .kmp-bnav-btn.bnav-keluar { color: #64748b !important; }
   #toast-container { bottom: calc(var(--kmp-bottom-nav-h) + 12px) !important; }
 }
 
 @media (max-width: 640px) {
-  #app-root { padding-left: 0.85rem !important; padding-right: 0.85rem !important; padding-top: 1rem !important; padding-bottom: 1.5rem !important; }
-  .rounded-3xl { border-radius: 1.15rem !important; padding: 1.1rem !important; }
-  .rounded-2xl.p-5, .rounded-2xl.p-6 { padding: 1rem !important; }
-  .login-role-tabs { grid-template-columns: repeat(2, 1fr) !important; gap: 8px !important; padding: 6px !important; }
-  .login-role-tabs button { min-height: 48px !important; font-size: 0.98rem !important; }
-  button[onclick*="pengurusActiveTab"], button[onclick*="manajerActiveTab"] {
-    flex: 1 1 calc(50% - 0.5rem);
-    min-height: 48px !important;
-    font-size: 0.9rem !important;
-    text-align: center;
-    padding: 0.6rem 0.5rem !important;
-  }
+  #app-root { padding: 0.9rem 0.85rem 1.5rem !important; }
   #header-user-controls { width: 100%; justify-content: space-between; }
-  #header-user-controls button { min-height: 42px !important; padding-left: 1rem !important; padding-right: 1rem !important; }
-  form button[type="submit"] { width: 100% !important; min-height: 52px !important; font-size: 1.05rem !important; }
-  #modal-box { max-width: 100% !important; border-radius: 1.25rem !important; max-height: 92vh !important; }
+  form button[type="submit"] { width: 100% !important; min-height: 46px !important; }
+  #modal-box { max-width: 100% !important; border-radius: 12px !important; max-height: 92vh !important; }
   .overflow-x-auto { -webkit-overflow-scrolling: touch; }
 }
 
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 3px solid rgba(159, 29, 45, 0.35) !important;
+  outline: 2px solid rgba(159, 29, 45, 0.35) !important;
   outline-offset: 1px;
 }

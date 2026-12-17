@@ -1,5 +1,5 @@
 /* =========================================================
-   MODUL CETAK STRUK THERMAL OTOMATIS & KONTROL SHIFT (v3.2)
+   MODUL CETAK STRUK THERMAL ESC/POS & KONTROL SHIFT (v4.0)
    Koperasi Merah Putih Padalarang
    ========================================================= */
 (function () {
@@ -84,7 +84,7 @@
     lines.push(lrText('KEMBALI', formatRp(trx.kembalian || 0), w));
     lines.push(sep);
     lines.push(centerText('Terima kasih atas kunjungan', w));
-    lines.push(centerText('dan belanja Anda!', w));
+    lines.push(centerText('dan belanja Anda.', w));
     lines.push('\n\n\n');
     return lines.join('\n');
   }
@@ -127,7 +127,7 @@
       btCharacteristic = foundChar;
       localStorage.setItem(STORE_MODE, 'bt');
       updateKasirBars();
-      if (typeof showToast === 'function') showToast('Printer "' + (btDevice.name || 'Thermal') + '" terhubung!', 'success');
+      if (typeof showToast === 'function') showToast('Printer "' + (btDevice.name || 'Thermal') + '" terhubung.', 'success');
       return true;
     } catch (err) {
       if (typeof showToast === 'function') showToast('Gagal hubungkan Bluetooth: ' + (err.message || err), 'error');
@@ -147,7 +147,7 @@
         else await btCharacteristic.writeValue(chunk);
         await new Promise(r => setTimeout(r, 25));
       }
-      if (typeof showToast === 'function') showToast('Struk berhasil dicetak ke Printer Bluetooth!', 'success');
+      if (typeof showToast === 'function') showToast('Struk berhasil dicetak ke Printer Bluetooth.', 'success');
       return true;
     } catch (err) {
       if (typeof showToast === 'function') showToast('Gagal cetak Bluetooth: ' + (err.message || err), 'error');
@@ -160,7 +160,7 @@
     let bin = '';
     for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
     window.location.href = 'intent:base64,' + btoa(bin) + '#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
-    if (typeof showToast === 'function') showToast('Mengirim struk ke RawBT...', 'info');
+    if (typeof showToast === 'function') showToast('Mengirim struk ke RawBT.', 'info');
     return true;
   }
 
@@ -216,9 +216,9 @@
       if (q && q !== '[]' && q !== '{}') pendingLocal = true;
     } catch (e) {}
 
-    if (!online) return { canCloseShift: false, cls: 'is-offline', label: 'Offline (Tidak Ada Internet)', detail: 'Transaksi tersimpan di perangkat lokal. Tutup Shift dikunci sampai online & tersinkron ke Cloud.' };
-    if (pendingLocal) return { canCloseShift: false, cls: 'is-local-pending', label: 'Data Tersimpan di Lokal (Belum di Cloud)', detail: 'Menunggu sinkronisasi ke Cloud. Tutup Shift dikunci sementara.' };
-    return { canCloseShift: true, cls: 'is-cloud-ok', label: 'Online &bull; Tersimpan di Cloud', detail: 'Semua transaksi sudah tercatat. Kasir dapat melakukan Tutup Shift.' };
+    if (!online) return { canCloseShift: false, cls: 'is-offline', pillCls: 'err', pill: 'Tutup Shift Dikunci', label: 'Offline (Tidak Ada Koneksi)', detail: 'Transaksi disimpan lokal. Tutup shift baru dapat dilakukan setelah kembali online dan tersinkron.' };
+    if (pendingLocal) return { canCloseShift: false, cls: 'is-local-pending', pillCls: 'warn', pill: 'Menunggu Sinkronisasi', label: 'Data Lokal Belum Tercatat di Cloud', detail: 'Tutup shift dikunci sementara agar seluruh transaksi tercatat lengkap di server.' };
+    return { canCloseShift: true, cls: 'is-cloud-ok', pillCls: 'ok', pill: 'Siap Tutup Shift', label: 'Online — Tersimpan di Cloud', detail: 'Seluruh transaksi telah tersinkronisasi.' };
   }
 
   function isKasirScreenActive() {
@@ -262,7 +262,7 @@
       });
       if (!stillOpen && isShiftClosingGuard) {
         isShiftClosingGuard = false;
-        if (typeof showToast === 'function') showToast('Tutup Shift selesai! Akun kasir otomatis keluar...', 'success');
+        if (typeof showToast === 'function') showToast('Tutup shift selesai. Mengeluarkan akun kasir.', 'success');
         setTimeout(() => { if (typeof logoutUser === 'function') logoutUser(); }, 1200);
       }
     }, 800);
@@ -281,24 +281,40 @@
     const syncInfo = getSyncStatusInfo();
     if (!syncBar) { syncBar = document.createElement('div'); syncBar.id = 'kmp-sync-banner'; root.insertBefore(syncBar, root.firstChild); }
     syncBar.className = syncInfo.cls;
-    syncBar.innerHTML = '<div><strong>' + (syncInfo.canCloseShift ? '☁️ ' : '⚠️ ') + syncInfo.label + '</strong><div style="font-size:0.78rem;font-weight:500;">' + syncInfo.detail + '</div></div>' +
-      '<span style="font-size:0.75rem;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.75);border:1px solid currentColor;">' + (syncInfo.canCloseShift ? 'Tutup Shift: DIIZINKAN' : 'Tutup Shift: DIKUNCI') + '</span>';
+    syncBar.innerHTML =
+      '<div><strong>' + syncInfo.label + '</strong><div style="font-size:0.78rem;color:#64748b;margin-top:1px;">' + syncInfo.detail + '</div></div>' +
+      '<span class="kmp-status-pill ' + syncInfo.pillCls + '">' + syncInfo.pill + '</span>';
 
     if (!printBar) { printBar = document.createElement('div'); printBar.id = 'kmp-printer-bar'; syncBar.insertAdjacentElement('afterend', printBar); }
     const mode = getMode(), autoMode = getAutoMode(), width = getLineWidth();
     const isConnected = Boolean(btCharacteristic && btDevice && btDevice.gatt.connected);
     printBar.className = isConnected ? 'connected' : '';
     printBar.innerHTML =
-      '<div class="flex flex-wrap items-center gap-2 text-xs"><span class="font-extrabold text-slate-900">🖨️ Printer Struk:</span>' +
-      '<span class="px-2.5 py-1 rounded-full font-bold ' + (isConnected ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900') + '">' +
-      (mode === 'bt' ? (isConnected ? 'BT Terhubung' : 'BT Belum Terhubung') : mode === 'rawbt' ? 'Mode RawBT' : 'Browser Print') + '</span></div>' +
+      '<div class="flex flex-wrap items-center gap-2 text-xs">' +
+        '<span style="font-weight:700;color:#0f172a;">Printer Struk</span>' +
+        '<span class="kmp-status-pill ' + (isConnected ? 'ok' : '') + '">' +
+          (mode === 'bt' ? (isConnected ? 'Bluetooth Terhubung' : 'Bluetooth Siaga') : mode === 'rawbt' ? 'RawBT Android' : 'Browser Print') +
+        '</span>' +
+      '</div>' +
       '<div class="flex flex-wrap items-center gap-2">' +
-      '<select onchange="kmpSetPrinterMode(this.value)" class="kmp-pbar-btn"><option value="bt" ' + (mode === 'bt' ? 'selected' : '') + '>Bluetooth (Web BT)</option><option value="rawbt" ' + (mode === 'rawbt' ? 'selected' : '') + '>RawBT (Android)</option><option value="browser" ' + (mode === 'browser' ? 'selected' : '') + '>Print Browser</option></select>' +
-      '<select onchange="kmpSetAutoMode(this.value)" class="kmp-pbar-btn"><option value="non-anggota" ' + (autoMode === 'non-anggota' ? 'selected' : '') + '>Auto: Non-Anggota Saja</option><option value="all" ' + (autoMode === 'all' ? 'selected' : '') + '>Auto: Semua Transaksi</option><option value="off" ' + (autoMode === 'off' ? 'selected' : '') + '>Auto: OFF (Manual)</option></select>' +
-      '<select onchange="kmpSetPrinterWidth(this.value)" class="kmp-pbar-btn"><option value="32" ' + (width === 32 ? 'selected' : '') + '>58mm</option><option value="48" ' + (width === 48 ? 'selected' : '') + '>80mm</option></select>' +
-      (mode === 'bt' ? '<button type="button" onclick="kmpConnectBluetoothPrinter()" class="kmp-pbar-btn primary">Hubungkan</button>' : '') +
-      '<button type="button" onclick="kmpReprintLastReceipt()" class="kmp-pbar-btn secondary">Cetak Struk Terakhir</button>' +
-      '<button type="button" onclick="kmpTestPrintThermal()" class="kmp-pbar-btn">Tes</button></div>';
+        '<select onchange="kmpSetPrinterMode(this.value)" class="kmp-pbar-btn">' +
+          '<option value="bt" ' + (mode === 'bt' ? 'selected' : '') + '>Web Bluetooth</option>' +
+          '<option value="rawbt" ' + (mode === 'rawbt' ? 'selected' : '') + '>RawBT (Android)</option>' +
+          '<option value="browser" ' + (mode === 'browser' ? 'selected' : '') + '>Print Browser</option>' +
+        '</select>' +
+        '<select onchange="kmpSetAutoMode(this.value)" class="kmp-pbar-btn">' +
+          '<option value="non-anggota" ' + (autoMode === 'non-anggota' ? 'selected' : '') + '>Auto: Non-Anggota</option>' +
+          '<option value="all" ' + (autoMode === 'all' ? 'selected' : '') + '>Auto: Semua</option>' +
+          '<option value="off" ' + (autoMode === 'off' ? 'selected' : '') + '>Auto: Manual</option>' +
+        '</select>' +
+        '<select onchange="kmpSetPrinterWidth(this.value)" class="kmp-pbar-btn">' +
+          '<option value="32" ' + (width === 32 ? 'selected' : '') + '>58mm</option>' +
+          '<option value="48" ' + (width === 48 ? 'selected' : '') + '>80mm</option>' +
+        '</select>' +
+        (mode === 'bt' ? '<button type="button" onclick="kmpConnectBluetoothPrinter()" class="kmp-pbar-btn primary">Hubungkan</button>' : '') +
+        '<button type="button" onclick="kmpReprintLastReceipt()" class="kmp-pbar-btn secondary">Cetak Ulang Terakhir</button>' +
+        '<button type="button" onclick="kmpTestPrintThermal()" class="kmp-pbar-btn">Tes Cetak</button>' +
+      '</div>';
     enforceShiftCloseGuardOnButtons();
   }
 
