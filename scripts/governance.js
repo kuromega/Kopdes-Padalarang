@@ -706,12 +706,30 @@
     }
 
     function renderPengurusPortal() {
-  const pendingCount = (appState.pendingRegistrations || []).length;
-  const alertCount = collectFraudAlerts().length;
-  const overdueCount = getOverdueLoansForWA().length;
-  const shuReadyCount = getShuReadyMembers().length;
-  return `<div class="space-y-4 text-xs sm:text-sm"><div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4"><div><div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-merah-700 text-white text-[11px] font-bold mb-2">PORTAL PENGURUS UTAMA KOPERASI</div><h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Tata Kelola, Keuangan &amp; SHU</h1><p class="text-slate-500 mt-1">Tahun Buku Aktif: <strong>${appState.meta.tahunBukuAktif}</strong> &bull; Tutup Buku: <strong>${escapeHtml(appState.meta.tanggalTutupBuku)}</strong></p></div><div class="flex flex-wrap gap-2 text-xs"><div class="px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200"><div class="text-[10px] text-slate-500">Total Anggota</div><div class="font-extrabold text-sm text-slate-900">${(appState.members || []).length} Orang</div></div><div class="px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200"><div class="text-[10px] text-amber-800">Menunggu Verifikasi</div><div class="font-extrabold text-sm text-amber-950">${pendingCount} Calon</div></div>${overdueCount > 0 ? `<div class="px-4 py-2.5 rounded-2xl bg-merah-50 border border-merah-200"><div class="text-[10px] text-merah-800">Cicilan Terlambat</div><div class="font-extrabold text-sm text-merah-900">${overdueCount} Anggota</div></div>` : ''}${shuReadyCount > 0 ? `<div class="px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] text-emerald-800">SHU Siap Cair</div><div class="font-extrabold text-sm text-emerald-900">${shuReadyCount} Anggota</div></div>` : ''}</div></div>${renderPengurusTreasuryControlCard()}${(overdueCount > 0 || shuReadyCount > 0) ? renderPengurusWANotificationSection() : ''}<div class="flex flex-wrap gap-3">${[{ id: 'anggota', label: 'Data Anggota', icon: 'users', color: 'bg-slate-900' }, { id: 'persetujuan', label: `Persetujuan Baru (${pendingCount})`, icon: 'user-check', color: 'bg-emerald-700' }, { id: 'akun', label: 'Akun &amp; Password', icon: 'lock', color: 'bg-slate-800' }, { id: 'pinjaman', label: 'Simpanan &amp; Pinjaman', icon: 'credit-card', color: 'bg-merah-700' }, { id: 'shu-rat', label: 'RAT &amp; Pencairan SHU', icon: 'award', color: 'bg-emerald-700' }, { id: 'kasir', label: 'Kasir POS', icon: 'shopping-cart', color: 'bg-slate-800' }, { id: 'stok-retur', label: 'Stok &amp; Retur', icon: 'package', color: 'bg-blue-700' }, { id: 'riwayat-shift', label: 'Riwayat Shift', icon: 'clock', color: 'bg-amber-700' }, { id: 'anti-fraud', label: `Anti-Fraud (${alertCount})`, icon: 'shield-alert', color: 'bg-merah-600' }, { id: 'backup', label: 'Backup &amp; Cloud', icon: 'download', color: 'bg-slate-700' }].map((t) => `<button type="button" onclick="pengurusActiveTab = '${t.id}'; renderApp();" class="flex-1 min-w-[140px] px-4 py-3.5 rounded-2xl font-extrabold cursor-pointer shadow-sm flex items-center justify-center gap-2 ${pengurusActiveTab === t.id ? `${t.color} text-white` : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'}"><i data-lucide="${t.icon}" class="w-5 h-5"></i><span>${t.label}</span></button>`).join('')}</div>${pengurusActiveTab === 'anggota' ? renderPengurusMembersSection() : ''}${pengurusActiveTab === 'persetujuan' ? renderPengurusPersetujuanAnggotaSection() : ''}${pengurusActiveTab === 'akun' ? renderPengurusAkunPasswordSection() : ''}${pengurusActiveTab === 'pinjaman' ? renderPengurusLoansSection() : ''}${pengurusActiveTab === 'shu-rat' ? renderPengurusShuRatSection() : ''}${pengurusActiveTab === 'kasir' ? renderKasirPosSection() : ''}${pengurusActiveTab === 'stok-retur' ? renderPengurusStokReturSection() : ''}${pengurusActiveTab === 'riwayat-shift' ? renderPengurusShiftHistorySection() : ''}${pengurusActiveTab === 'anti-fraud' ? renderPengurusAntiFraudSection() : ''}${pengurusActiveTab === 'backup' ? renderPengurusBackupSection() : ''}</div>`;
-}
+      const pendingCount = (appState.pendingRegistrations || []).length;
+      const alertCount = collectFraudAlerts().length;
+
+      return `
+        <div class="space-y-5">
+          <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-merah-700 text-white text-[11px] font-bold mb-2">
+                PORTAL PENGURUS UTAMA KOPERASI
+              </div>
+              <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Dasbor Tata Kelola, Keuangan &amp; SHU</h1>
+              <p class="text-xs text-slate-500 mt-1">Tahun Buku Aktif: <strong>${appState.meta.tahunBukuAktif}</strong> &bull; Tutup Buku: <strong>${escapeHtml(appState.meta.tanggalTutupBuku)}</strong></p>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs">
+              <div class="px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div class="text-[10px] text-slate-500">Total Anggota</div>
+                <div class="font-extrabold text-sm text-slate-900">${(appState.members || []).length} Orang</div>
+              </div>
+              <div class="px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200">
+                <div class="text-[10px] text-amber-800">Menunggu Verifikasi</div>
+                <div class="font-extrabold text-sm text-amber-950">${pendingCount} Calon</div>
+              </div>
+            </div>
+          </div>
 
           ${renderPengurusTreasuryControlCard()}
 
