@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Koperasi Merah Putih Padalarang — Sistem Informasi &amp; Kasir Terpadu</title>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -18,163 +18,91 @@
       --brand-primary: #9f1d2d;
       --brand-primary-dark: #7f1522;
     }
-
     body {
       background: radial-gradient(circle at top right, #f8fafc 0%, #eef2f6 100%);
       font-feature-settings: "cv02", "cv03", "cv04", "cv11";
       -webkit-font-smoothing: antialiased;
     }
-
-    /* Custom Scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #94a3b8;
-    }
-
-    /* Tabular numbers for clean financial & POS alignment */
-    strong, .font-extrabold, .font-mono, td {
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Smooth interactive polish across cards, buttons & inputs */
-    button, input, select, textarea {
-      transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    strong, .font-extrabold, .font-mono, td { font-variant-numeric: tabular-nums; }
+    button, input, select, textarea { transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1); }
     input:focus, select:focus, textarea:focus {
       outline: none;
       border-color: #9f1d2d !important;
       box-shadow: 0 0 0 3px rgba(159, 29, 45, 0.12);
     }
-
-    /* Polished Table Styling */
-    table thead th {
-      letter-spacing: 0.04em;
-      font-weight: 700;
-    }
-    table tbody tr {
-      transition: background-color 120ms ease;
-    }
-    table tbody tr:hover {
-      background-color: #f8fafc;
-    }
-
-    /* Login Layout Refinement */
-    body.login-mode {
-      background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
-    }
+    table thead th { letter-spacing: 0.04em; font-weight: 700; }
+    table tbody tr { transition: background-color 120ms ease; }
+    table tbody tr:hover { background-color: #f8fafc; }
+    body.login-mode { background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%); }
     body.login-mode #app-root {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: calc(100vh - 76px);
-      padding-top: 2.25rem;
-      padding-bottom: 2.25rem;
+      display: flex; align-items: center; justify-content: center;
+      min-height: calc(100vh - 76px); padding-top: 2.25rem; padding-bottom: 2.25rem;
     }
     .login-shell {
-      width: min(920px, 100%);
-      display: grid;
-      grid-template-columns: 38% 62%;
-      overflow: hidden;
-      background: #fff;
-      border: 1px solid #dde3ea;
-      border-radius: 22px;
+      width: min(920px, 100%); display: grid; grid-template-columns: 38% 62%;
+      overflow: hidden; background: #fff; border: 1px solid #dde3ea; border-radius: 22px;
       box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.14);
     }
     .login-brand {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      min-height: 540px;
-      padding: 40px 34px 34px;
-      color: #fff;
+      position: relative; display: flex; flex-direction: column; justify-content: space-between;
+      min-height: 540px; padding: 40px 34px 34px; color: #fff;
       background: linear-gradient(160deg, #b91c1c 0%, #881337 100%);
     }
     .login-brand::after {
-      content: "";
-      position: absolute;
-      right: -85px;
-      bottom: -100px;
-      width: 220px;
-      height: 220px;
-      border: 1px solid rgba(255,255,255,.14);
-      border-radius: 50%;
+      content: ""; position: absolute; right: -85px; bottom: -100px; width: 220px; height: 220px;
+      border: 1px solid rgba(255,255,255,.14); border-radius: 50%;
       box-shadow: 0 0 0 36px rgba(255,255,255,.04), 0 0 0 72px rgba(255,255,255,.025);
     }
     .login-brand-logo {
-      width: 84px;
-      height: 84px;
-      object-fit: contain;
-      border-radius: 16px;
-      background: #fff;
-      padding: 8px;
-      box-shadow: 0 10px 25px rgba(67, 10, 18, .22);
+      width: 84px; height: 84px; object-fit: contain; border-radius: 16px;
+      background: #fff; padding: 8px; box-shadow: 0 10px 25px rgba(67, 10, 18, .22);
     }
-    .login-form {
-      padding: 44px 46px 38px;
-    }
-    .login-form input {
-      min-height: 44px;
-      border-radius: 10px;
-      background: #fff;
-    }
+    .login-form { padding: 44px 46px 38px; }
+    .login-form input { min-height: 48px; border-radius: 12px; background: #fff; }
     .login-role-tabs {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
-      margin: 24px 0;
-      padding: 4px;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      background: #f8fafc;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 24px 0;
+      padding: 6px; border: 1px solid #e2e8f0; border-radius: 14px; background: #f8fafc;
     }
-    .login-role-tabs button {
-      border-radius: 8px;
-    }
-
+    .login-role-tabs button { border-radius: 10px; }
     @media (max-width: 720px) {
       body.login-mode #app-root { align-items: flex-start; padding-top: 1rem; }
       .login-shell { grid-template-columns: 1fr; max-width: 480px; border-radius: 18px; }
-      .login-brand { min-height: auto; padding: 22px 24px; flex-direction: row; align-items: center; }
+      .login-brand { min-height: auto; padding: 20px 22px; flex-direction: row; align-items: center; }
       .login-brand-logo { width: 58px; height: 58px; border-radius: 12px; }
       .login-brand-copy { text-align: right; }
       .login-brand-copy h2 { font-size: 16px; }
       .login-brand-copy p { display: none; }
-      .login-form { padding: 28px 24px 24px; }
+      .login-form { padding: 24px 20px 24px; }
     }
   </style>
   <link rel="stylesheet" href="./tailwind.css" />
+  <link rel="stylesheet" href="./ramah-ortu.css" />
   <link rel="icon" type="image/svg+xml" href="./assets/kmp-logo.svg" />
 </head>
 <body class="text-slate-900 font-sans min-h-screen flex flex-col antialiased">
-  <!-- Header & Bilah Status Global (Glassmorphic Sticky Header) -->
   <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-30 shadow-xs">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3.5">
-        <div class="relative">
-          <img src="./assets/kmp-logo.svg" alt="Logo Koperasi Merah Putih" class="w-10 h-10 rounded-xl object-contain bg-white border border-slate-200/80 shadow-xs p-1" />
+      <div class="flex items-center gap-3">
+        <div class="relative shrink-0">
+          <img src="./assets/kmp-logo.svg" alt="Logo Koperasi Merah Putih" class="w-11 h-11 rounded-xl object-contain bg-white border border-slate-200/80 shadow-xs p-1" />
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <span class="font-extrabold text-sm sm:text-base text-slate-900 tracking-tight leading-tight">Koperasi Merah Putih Padalarang</span>
+            <span class="font-extrabold text-base text-slate-900 tracking-tight leading-tight">Koperasi Merah Putih Padalarang</span>
             <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-merah-50 text-merah-800 border border-merah-200/70">KDKMP</span>
           </div>
-          <div class="text-[11px] text-slate-500 font-medium">Sistem Informasi, Kasir POS &amp; Transparansi SHU Terpadu</div>
+          <div class="text-[11px] text-slate-600 font-medium">Sistem Informasi, Kasir &amp; Transparansi SHU</div>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5 text-xs">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <button type="button" id="btn-font-besar" class="kmp-font-toggle" title="Perbesar / Normalkan ukuran huruf">
+          A+ Huruf Besar
+        </button>
         <span id="connection-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs">
           <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Online &bull; Tersimpan Lokal
         </span>
@@ -184,16 +112,129 @@
     </div>
   </header>
 
-  <!-- Kontainer Utama Aplikasi -->
-  <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-7"></main>
+  <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7"></main>
 
-  <!-- Toast Notification -->
+  <nav id="kmp-bottom-nav" class="hidden-nav" aria-label="Menu Navigasi Bawah HP"></nav>
+
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-  <!-- Modal Global -->
-  <div id="modal-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4 overflow-y-auto">
-    <div id="modal-box" class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90vh] overflow-y-auto overflow-x-hidden my-auto"></div>
+  <div id="modal-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div id="modal-box" class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[92vh] overflow-y-auto overflow-x-hidden my-auto"></div>
   </div>
+
+  <script>
+    (function () {
+      const btn = document.getElementById('btn-font-besar');
+      const KEY = 'kmp_font_besar_v1';
+      function apply(isBig) {
+        document.documentElement.classList.toggle('font-besar', isBig);
+        if (btn) {
+          btn.classList.toggle('active', isBig);
+          btn.textContent = isBig ? 'A- Huruf Normal' : 'A+ Huruf Besar';
+        }
+      }
+      apply(localStorage.getItem(KEY) === '1');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          const next = !document.documentElement.classList.contains('font-besar');
+          localStorage.setItem(KEY, next ? '1' : '0');
+          apply(next);
+        });
+      }
+    })();
+
+    (function () {
+      function goTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+      function scrollToHeading(keyword) {
+        const els = Array.from(document.querySelectorAll('h1, h2, h3, div.font-extrabold'));
+        const target = els.find(el => el.textContent && el.textContent.toLowerCase().includes(keyword.toLowerCase()));
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        else goTop();
+      }
+      window.kmpMobileNavAction = function (role, action) {
+        if (action === 'logout') {
+          if (typeof logoutUser === 'function') logoutUser();
+          return;
+        }
+        if (role === 'pengurus' && typeof pengurusActiveTab !== 'undefined') {
+          pengurusActiveTab = action; if (typeof renderApp === 'function') renderApp(); goTop();
+        } else if (role === 'manajer' && typeof manajerActiveTab !== 'undefined') {
+          manajerActiveTab = action; if (typeof renderApp === 'function') renderApp(); goTop();
+        } else if (role === 'anggota') {
+          if (action === 'beranda') goTop();
+          else if (action === 'shu') scrollToHeading('Transparansi');
+          else if (action === 'simpanan') scrollToHeading('Mutasi Simpanan');
+          else if (action === 'pinjaman') scrollToHeading('Pinjaman');
+          else if (action === 'sandi' && typeof openMemberSelfChangePasswordModal === 'function') openMemberSelfChangePasswordModal();
+        } else if (role === 'kasir') {
+          if (action === 'atas') goTop();
+          else if (action === 'bayar') scrollToHeading('Total');
+        }
+        setTimeout(updateBottomNav, 60);
+      };
+      function buildBtn(icon, label, role, action, isActive, extraCls) {
+        return '<button type="button" class="kmp-bnav-btn ' + (isActive ? 'active ' : '') + (extraCls || '') + '" ' +
+          'onclick="kmpMobileNavAction(\'' + role + '\', \'' + action + '\')">' +
+          '<i data-lucide="' + icon + '"></i><span>' + label + '</span></button>';
+      }
+      function updateBottomNav() {
+        const nav = document.getElementById('kmp-bottom-nav');
+        if (!nav) return;
+        const session = (typeof authSession !== 'undefined') ? authSession : null;
+        if (!session || !session.role) {
+          nav.classList.add('hidden-nav');
+          document.body.classList.remove('has-bottom-nav');
+          nav.innerHTML = '';
+          return;
+        }
+        const role = session.role;
+        let html = '';
+        if (role === 'pengurus') {
+          const tab = (typeof pengurusActiveTab !== 'undefined') ? pengurusActiveTab : 'anggota';
+          html =
+            buildBtn('users', 'Anggota', 'pengurus', 'anggota', tab === 'anggota') +
+            buildBtn('wallet', 'Pinjaman', 'pengurus', 'pinjaman', tab === 'pinjaman') +
+            buildBtn('shopping-cart', 'Kasir', 'pengurus', 'kasir', tab === 'kasir') +
+            buildBtn('pie-chart', 'SHU/RAT', 'pengurus', 'shu-rat', tab === 'shu-rat') +
+            buildBtn('log-out', 'Keluar', 'pengurus', 'logout', false, 'bnav-keluar');
+        } else if (role === 'manajer') {
+          const tab = (typeof manajerActiveTab !== 'undefined') ? manajerActiveTab : 'kasir';
+          html =
+            buildBtn('shopping-cart', 'Kasir', 'manajer', 'kasir', tab === 'kasir') +
+            buildBtn('package-minus', 'Keluar', 'manajer', 'barang-keluar', tab === 'barang-keluar') +
+            buildBtn('boxes', 'Stok', 'manajer', 'stok-retur', tab === 'stok-retur') +
+            buildBtn('clock', 'Shift', 'manajer', 'riwayat-shift', tab === 'riwayat-shift') +
+            buildBtn('log-out', 'Keluar', 'manajer', 'logout', false, 'bnav-keluar');
+        } else if (role === 'kasir') {
+          html =
+            buildBtn('shopping-cart', 'Kasir', 'kasir', 'atas', true) +
+            buildBtn('credit-card', 'Bayar', 'kasir', 'bayar', false) +
+            buildBtn('log-out', 'Keluar', 'kasir', 'logout', false, 'bnav-keluar');
+        } else {
+          html =
+            buildBtn('home', 'Beranda', 'anggota', 'beranda', true) +
+            buildBtn('pie-chart', 'SHU', 'anggota', 'shu', false) +
+            buildBtn('wallet', 'Simpanan', 'anggota', 'simpanan', false) +
+            buildBtn('file-text', 'Pinjaman', 'anggota', 'pinjaman', false) +
+            buildBtn('key-round', 'Sandi', 'anggota', 'sandi', false);
+        }
+        nav.innerHTML = html;
+        nav.classList.remove('hidden-nav');
+        document.body.classList.add('has-bottom-nav');
+        if (window.lucide) lucide.createIcons();
+      }
+      window.addEventListener('DOMContentLoaded', function () {
+        setTimeout(updateBottomNav, 120);
+        if (typeof window.renderApp === 'function') {
+          const origRender = window.renderApp;
+          window.renderApp = function () {
+            origRender.apply(this, arguments);
+            updateBottomNav();
+          };
+        }
+      });
+    })();
+  </script>
 
   <script src="./scripts/core.js"></script>
   <script src="./scripts/operations.js"></script>
@@ -204,5 +245,6 @@
   <script src="./scripts/governance.js"></script>
   <script src="./scripts/member-portal.js"></script>
   <script src="./scripts/security.js"></script>
+  <script src="./thermal-printer.js"></script>
 </body>
 </html>

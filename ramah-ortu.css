@@ -1,0 +1,341 @@
+/* =========================================================
+   MODE RAMAH ORANG TUA, HP & TABLET KASIR (v3.1)
+   Koperasi Merah Putih Padalarang
+   Fokus:
+   - HP: Font besar, tombol besar, Navigasi Bawah
+   - Tablet Kasir: Penyesuaian otomatis orientasi Portrait vs Landscape
+   - Cetak Struk Thermal: Web Bluetooth ESC/POS + RawBT + Cetak Ulang
+   - Status Cloud/Offline & Penguncian Tutup Shift Saat Offline
+   ========================================================= */
+
+:root {
+  --kmp-scale: 1;
+  --kmp-bottom-nav-h: 76px;
+}
+
+html.font-besar {
+  --kmp-scale: 1.12;
+}
+
+html {
+  font-size: calc(16px * var(--kmp-scale)) !important;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
+  line-height: 1.55 !important;
+  color: #0f172a !important;
+}
+
+.text-\[10px\] { font-size: 0.78rem !important; line-height: 1.35 !important; }
+.text-\[11px\] { font-size: 0.84rem !important; line-height: 1.4 !important; }
+.text-xs { font-size: 0.94rem !important; line-height: 1.5 !important; }
+.text-sm { font-size: 1.02rem !important; line-height: 1.5 !important; }
+.text-base { font-size: 1.15rem !important; }
+.text-lg { font-size: 1.3rem !important; }
+.text-xl { font-size: 1.45rem !important; }
+.text-2xl { font-size: 1.65rem !important; }
+
+button,
+a[class*="px-"],
+label[class*="cursor-pointer"] {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em;
+}
+
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="tel"],
+input[type="number"],
+input[type="date"],
+select,
+textarea {
+  min-height: 48px !important;
+  font-size: 1rem !important;
+  padding: 0.65rem 0.9rem !important;
+  border-width: 1.5px !important;
+  border-color: #94a3b8 !important;
+  border-radius: 12px !important;
+  color: #0f172a !important;
+  background-color: #ffffff !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #64748b !important;
+}
+
+label {
+  font-size: 0.92rem !important;
+  color: #1e293b !important;
+  margin-bottom: 0.35rem !important;
+}
+
+table { font-size: 0.9rem !important; }
+table th { padding: 0.85rem 0.75rem !important; font-size: 0.8rem !important; color: #334155 !important; white-space: nowrap; }
+table td { padding: 0.9rem 0.75rem !important; vertical-align: middle; }
+
+header {
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08) !important;
+}
+.kmp-font-toggle {
+  min-height: 40px !important;
+  padding: 0.35rem 0.75rem !important;
+  border-radius: 9999px !important;
+  border: 1.5px solid #cbd5e1 !important;
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  font-size: 0.88rem !important;
+  font-weight: 800 !important;
+  cursor: pointer;
+}
+.kmp-font-toggle:hover,
+.kmp-font-toggle.active {
+  background: #9f1d2d !important;
+  border-color: #9f1d2d !important;
+  color: #ffffff !important;
+}
+
+/* =========================================================
+   STATUS SINKRONISASI CLOUD / LOKAL DI HALAMAN KASIR
+   ========================================================= */
+#kmp-sync-banner {
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 2px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+}
+#kmp-sync-banner.is-cloud-ok {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #14532d;
+}
+#kmp-sync-banner.is-local-pending {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #78350f;
+}
+#kmp-sync-banner.is-offline {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #7f1d1d;
+}
+.kmp-shift-locked {
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+  filter: grayscale(0.4);
+}
+
+/* =========================================================
+   BAR PRINTER THERMAL KHUSUS KASIR
+   ========================================================= */
+#kmp-printer-bar {
+  background: #ffffff;
+  border: 2px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+#kmp-printer-bar.connected {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+.kmp-pbar-btn {
+  min-height: 42px !important;
+  padding: 6px 12px !important;
+  border-radius: 12px !important;
+  font-size: 0.85rem !important;
+  font-weight: 800 !important;
+  cursor: pointer;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+}
+.kmp-pbar-btn.primary {
+  background: #9f1d2d;
+  border-color: #9f1d2d;
+  color: #ffffff;
+}
+.kmp-pbar-btn.success {
+  background: #047857;
+  border-color: #047857;
+  color: #ffffff;
+}
+.kmp-pbar-btn.secondary {
+  background: #1e293b;
+  border-color: #1e293b;
+  color: #ffffff;
+}
+
+/* =========================================================
+   KHUSUS TABLET KASIR: LANDSCAPE (Mendatar)
+   ========================================================= */
+@media (min-width: 768px) and (max-width: 1180px) and (orientation: landscape) {
+  #app-root {
+    max-width: 100% !important;
+    padding: 0.85rem 1rem 5.5rem !important;
+  }
+  .lg\:grid-cols-12 {
+    display: grid !important;
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+    gap: 0.9rem !important;
+    align-items: start !important;
+  }
+  .lg\:col-span-7,
+  .lg\:col-span-8 {
+    grid-column: span 7 / span 7 !important;
+  }
+  .lg\:col-span-5,
+  .lg\:col-span-4 {
+    grid-column: span 5 / span 5 !important;
+    position: sticky !important;
+    top: 76px !important;
+    max-height: calc(100vh - 96px) !important;
+    overflow-y: auto !important;
+  }
+  button {
+    min-height: 46px !important;
+    padding-left: 0.85rem !important;
+    padding-right: 0.85rem !important;
+  }
+  #modal-box {
+    max-width: 82vw !important;
+  }
+}
+
+/* =========================================================
+   KHUSUS TABLET KASIR: PORTRAIT (Tegak)
+   ========================================================= */
+@media (min-width: 641px) and (max-width: 1024px) and (orientation: portrait) {
+  #app-root {
+    max-width: 100% !important;
+    padding: 1rem 1rem 6rem !important;
+  }
+  /* Di orientasi tegak, tampilkan 1 kolom penuh atas-bawah agar tidak sempit */
+  .lg\:grid-cols-12 {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1rem !important;
+  }
+  .lg\:col-span-7,
+  .lg\:col-span-8,
+  .lg\:col-span-5,
+  .lg\:col-span-4 {
+    width: 100% !important;
+    position: static !important;
+    max-height: none !important;
+  }
+  button {
+    min-height: 50px !important;
+  }
+  #kmp-printer-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #modal-box {
+    max-width: 94vw !important;
+  }
+}
+
+/* =========================================================
+   NAVIGASI BAWAH DI HP (lebar <= 768px)
+   ========================================================= */
+#kmp-bottom-nav { display: none; }
+
+@media (max-width: 768px) {
+  body.has-bottom-nav {
+    padding-bottom: calc(var(--kmp-bottom-nav-h) + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #kmp-bottom-nav {
+    display: flex !important;
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 35;
+    background: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 2px solid #e2e8f0;
+    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.09);
+    padding: 6px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 4px;
+  }
+  #kmp-bottom-nav.hidden-nav { display: none !important; }
+  .kmp-bnav-btn {
+    flex: 1 1 0;
+    min-height: 58px !important;
+    padding: 6px 4px !important;
+    border-radius: 14px !important;
+    border: 1.5px solid transparent !important;
+    background: transparent !important;
+    color: #475569 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 3px !important;
+    font-size: 0.72rem !important;
+    font-weight: 800 !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .kmp-bnav-btn svg { width: 22px !important; height: 22px !important; stroke-width: 2.2 !important; }
+  .kmp-bnav-btn.active { background: #fef2f2 !important; border-color: #fecaca !important; color: #991b1b !important; }
+  .kmp-bnav-btn.bnav-keluar { color: #7f1d1d !important; }
+  #toast-container { bottom: calc(var(--kmp-bottom-nav-h) + 12px) !important; }
+}
+
+@media (max-width: 640px) {
+  #app-root {
+    padding-left: 0.85rem !important;
+    padding-right: 0.85rem !important;
+    padding-top: 1rem !important;
+    padding-bottom: 1.5rem !important;
+  }
+  .rounded-3xl { border-radius: 1.15rem !important; padding: 1.1rem !important; }
+  .rounded-2xl.p-5, .rounded-2xl.p-6 { padding: 1rem !important; }
+  .login-role-tabs { grid-template-columns: repeat(2, 1fr) !important; gap: 8px !important; padding: 6px !important; }
+  .login-role-tabs button { min-height: 48px !important; font-size: 0.98rem !important; }
+  button[onclick*="pengurusActiveTab"], button[onclick*="manajerActiveTab"] {
+    flex: 1 1 calc(50% - 0.5rem);
+    min-height: 48px !important;
+    font-size: 0.9rem !important;
+    text-align: center;
+    padding: 0.6rem 0.5rem !important;
+  }
+  #header-user-controls { width: 100%; justify-content: space-between; }
+  #header-user-controls button { min-height: 42px !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+  form button[type="submit"] { width: 100% !important; min-height: 52px !important; font-size: 1.05rem !important; }
+  #modal-box { max-width: 100% !important; border-radius: 1.25rem !important; max-height: 92vh !important; }
+  .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+}
+
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid rgba(159, 29, 45, 0.35) !important;
+  outline-offset: 1px;
+}
