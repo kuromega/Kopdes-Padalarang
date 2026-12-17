@@ -339,3 +339,32 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   outline: 3px solid rgba(159, 29, 45, 0.35) !important;
   outline-offset: 1px;
 }
+/* =========================================================
+   PERBAIKAN UKURAN LOGO DI LOGIN & HEADER
+   ========================================================= */
+.login-brand-logo,
+img[src*="kmp-logo"] {
+  width: 72px !important;
+  height: 72px !important;
+  max-width: 72px !important;
+  max-height: 72px !important;
+  object-fit: contain !important;
+  flex-shrink: 0 !important;
+  display: block !important;
+}
+
+header img[src*="kmp-logo"] {
+  width: 44px !important;
+  height: 44px !important;
+  max-width: 44px !important;
+  max-height: 44px !important;
+}
+
+@media (max-width: 720px) {
+  .login-brand-logo {
+    width: 52px !important;
+    height: 52px !important;
+    max-width: 52px !important;
+    max-height: 52px !important;
+  }
+}
