@@ -330,6 +330,8 @@
         showToast('Ketik kata HAPUS dengan benar untuk menghapus akun secara permanen.', 'error');
         return;
       }
+      // Simpan nomor tertinggi dulu agar nomor anggota yang dihapus tidak dipakai ulang
+      appState.meta.nomorAnggotaTerakhir = getHighestMemberNumber();
       recordTombstone('members', memberId);
       appState.members = appState.members.filter((x) => x.id !== memberId);
       delete appState.shuDisbursements[memberId];
@@ -439,11 +441,20 @@
       `;
     }
 
+    function getHighestMemberNumber() {
+      return (appState.members || []).reduce((max, m) => {
+        const match = /^KMP-(\d+)$/i.exec(String(m.nomorAnggota || '').trim());
+        return match ? Math.max(max, Number(match[1])) : max;
+      }, Number(appState.meta?.nomorAnggotaTerakhir || 0));
+    }
+
     function approvePendingRegistration(regId) {
       const idx = (appState.pendingRegistrations || []).findIndex((r) => r.id === regId);
       if (idx === -1) return;
       const reg = appState.pendingRegistrations[idx];
-      const nextNum = String(appState.members.length + 1).padStart(4, '0');
+      const nextSeq = getHighestMemberNumber() + 1;
+      appState.meta.nomorAnggotaTerakhir = nextSeq;
+      const nextNum = String(nextSeq).padStart(4, '0');
       const todayStr = formatLocalDateIso();
 
       appState.members.push({

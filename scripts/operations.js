@@ -506,7 +506,13 @@
         0
       );
 
+      const saldoBawaan = (appState.tutupBukuArchives || []).reduce(
+        (sum, arc) => sum + Number(arc.kasBawaan || 0),
+        0
+      );
+
       const totalKasMasuk =
+        saldoBawaan +
         netSimpananMutasi +
         Math.max(0, Number(rt.omzetAkumulasi || 0)) +
         totalAngsuranLunasMasuk +
@@ -520,6 +526,7 @@
       const saldoSeharusnyaAda = totalKasMasuk - totalKasKeluar;
 
       return {
+        saldoBawaan,
         totalSimpananMasuk: netSimpananMutasi,
         omzetKasirMasuk: rt.omzetAkumulasi,
         totalAngsuranLunasMasuk,
@@ -580,6 +587,7 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
             <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-1">
               <div class="font-extrabold text-emerald-900">Arus Kas Masuk Tercatat (${formatRupiah(tr.totalKasMasuk)})</div>
+              ${tr.saldoBawaan ? `<div class="flex justify-between"><span>Saldo Bawaan Tahun Buku Sebelumnya:</span><strong>${formatRupiah(tr.saldoBawaan)}</strong></div>` : ''}
               <div class="flex justify-between"><span>Simpanan Bersih Anggota (Setoran - Penarikan):</span><strong>${formatRupiah(tr.totalSimpananMasuk)}</strong></div>
               <div class="flex justify-between"><span>Omzet Penjualan Kasir POS:</span><strong>${formatRupiah(tr.omzetKasirMasuk)}</strong></div>
               <div class="flex justify-between"><span>Angsuran Pinjaman Lunas:</span><strong>${formatRupiah(tr.totalAngsuranLunasMasuk)}</strong></div>
