@@ -9,76 +9,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      color-scheme: light;
-      --surface-bg: #f1f5f9;
-      --surface-card: #ffffff;
-      --border-subtle: #e2e8f0;
-      --brand-primary: #9f1d2d;
-      --brand-primary-dark: #7f1522;
-    }
-    body {
-      background: radial-gradient(circle at top right, #f8fafc 0%, #eef2f6 100%);
-      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-      -webkit-font-smoothing: antialiased;
-    }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-    strong, .font-extrabold, .font-mono, td { font-variant-numeric: tabular-nums; }
-    button, input, select, textarea { transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1); }
-    input:focus, select:focus, textarea:focus {
-      outline: none;
-      border-color: #9f1d2d !important;
-      box-shadow: 0 0 0 3px rgba(159, 29, 45, 0.12);
-    }
-    table thead th { letter-spacing: 0.04em; font-weight: 700; }
-    table tbody tr { transition: background-color 120ms ease; }
-    table tbody tr:hover { background-color: #f8fafc; }
-    body.login-mode { background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%); }
-    body.login-mode #app-root {
-      display: flex; align-items: center; justify-content: center;
-      min-height: calc(100vh - 76px); padding-top: 2.25rem; padding-bottom: 2.25rem;
-    }
-    .login-shell {
-      width: min(920px, 100%); display: grid; grid-template-columns: 38% 62%;
-      overflow: hidden; background: #fff; border: 1px solid #dde3ea; border-radius: 22px;
-      box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.14);
-    }
-    .login-brand {
-      position: relative; display: flex; flex-direction: column; justify-content: space-between;
-      min-height: 540px; padding: 40px 34px 34px; color: #fff;
-      background: linear-gradient(160deg, #b91c1c 0%, #881337 100%);
-    }
-    .login-brand::after {
-      content: ""; position: absolute; right: -85px; bottom: -100px; width: 220px; height: 220px;
-      border: 1px solid rgba(255,255,255,.14); border-radius: 50%;
-      box-shadow: 0 0 0 36px rgba(255,255,255,.04), 0 0 0 72px rgba(255,255,255,.025);
-    }
-    .login-brand-logo {
-      width: 84px; height: 84px; object-fit: contain; border-radius: 16px;
-      background: #fff; padding: 8px; box-shadow: 0 10px 25px rgba(67, 10, 18, .22);
-    }
-    .login-form { padding: 44px 46px 38px; }
-    .login-form input { min-height: 48px; border-radius: 12px; background: #fff; }
-    .login-role-tabs {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 24px 0;
-      padding: 6px; border: 1px solid #e2e8f0; border-radius: 14px; background: #f8fafc;
-    }
-    .login-role-tabs button { border-radius: 10px; }
-    @media (max-width: 720px) {
-      body.login-mode #app-root { align-items: flex-start; padding-top: 1rem; }
-      .login-shell { grid-template-columns: 1fr; max-width: 480px; border-radius: 18px; }
-      .login-brand { min-height: auto; padding: 20px 22px; flex-direction: row; align-items: center; }
-      .login-brand-logo { width: 58px; height: 58px; border-radius: 12px; }
-      .login-brand-copy { text-align: right; }
-      .login-brand-copy h2 { font-size: 16px; }
-      .login-brand-copy p { display: none; }
-      .login-form { padding: 24px 20px 24px; }
-    }
-  </style>
   <link rel="stylesheet" href="./tailwind.css" />
   <link rel="stylesheet" href="./ramah-ortu.css" />
   <link rel="icon" type="image/svg+xml" href="./assets/kmp-logo.svg" />
@@ -100,9 +30,7 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2 text-xs">
-        <button type="button" id="btn-font-besar" class="kmp-font-toggle" title="Perbesar / Normalkan ukuran huruf">
-          A+ Huruf Besar
-        </button>
+        <button type="button" id="btn-font-besar" class="kmp-font-toggle" title="Perbesar / Normalkan ukuran huruf">A+ Huruf Besar</button>
         <span id="connection-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs">
           <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Online &bull; Tersimpan Lokal
         </span>
@@ -123,114 +51,86 @@
   </div>
 
   <script>
+    // Toggle Huruf Besar
     (function () {
       const btn = document.getElementById('btn-font-besar');
       const KEY = 'kmp_font_besar_v1';
       function apply(isBig) {
         document.documentElement.classList.toggle('font-besar', isBig);
-        if (btn) {
-          btn.classList.toggle('active', isBig);
-          btn.textContent = isBig ? 'A- Huruf Normal' : 'A+ Huruf Besar';
-        }
+        if (btn) { btn.classList.toggle('active', isBig); btn.textContent = isBig ? 'A- Huruf Normal' : 'A+ Huruf Besar'; }
       }
       apply(localStorage.getItem(KEY) === '1');
-      if (btn) {
-        btn.addEventListener('click', function () {
-          const next = !document.documentElement.classList.contains('font-besar');
-          localStorage.setItem(KEY, next ? '1' : '0');
-          apply(next);
-        });
-      }
+      if (btn) btn.addEventListener('click', function () {
+        const next = !document.documentElement.classList.contains('font-besar');
+        localStorage.setItem(KEY, next ? '1' : '0'); apply(next);
+      });
     })();
 
+    // Auto-hide header di mode HP saat di-scroll ke bawah
+    (function () {
+      function handleHeaderOnScroll() {
+        if (window.innerWidth > 768) { document.body.classList.remove('header-hidden'); return; }
+        const y = window.scrollY || window.pageYOffset || 0;
+        if (y <= 15) document.body.classList.remove('header-hidden');
+        else document.body.classList.add('header-hidden');
+      }
+      window.addEventListener('scroll', handleHeaderOnScroll, { passive: true });
+      window.addEventListener('resize', handleHeaderOnScroll);
+      window.addEventListener('DOMContentLoaded', handleHeaderOnScroll);
+    })();
+
+    // Navigasi Bawah Khusus HP
     (function () {
       function goTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
       function scrollToHeading(keyword) {
-        const els = Array.from(document.querySelectorAll('h1, h2, h3, div.font-extrabold'));
-        const target = els.find(el => el.textContent && el.textContent.toLowerCase().includes(keyword.toLowerCase()));
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        else goTop();
+        const target = Array.from(document.querySelectorAll('h1, h2, h3, div.font-extrabold'))
+          .find(el => el.textContent && el.textContent.toLowerCase().includes(keyword.toLowerCase()));
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' }); else goTop();
       }
       window.kmpMobileNavAction = function (role, action) {
-        if (action === 'logout') {
-          if (typeof logoutUser === 'function') logoutUser();
-          return;
-        }
-        if (role === 'pengurus' && typeof pengurusActiveTab !== 'undefined') {
-          pengurusActiveTab = action; if (typeof renderApp === 'function') renderApp(); goTop();
-        } else if (role === 'manajer' && typeof manajerActiveTab !== 'undefined') {
-          manajerActiveTab = action; if (typeof renderApp === 'function') renderApp(); goTop();
-        } else if (role === 'anggota') {
+        if (action === 'logout') { if (typeof logoutUser === 'function') logoutUser(); return; }
+        if (role === 'pengurus' && typeof pengurusActiveTab !== 'undefined') { pengurusActiveTab = action; if (typeof renderApp === 'function') renderApp(); goTop(); }
+        else if (role === 'manajer' && typeof manajerActiveTab !== 'undefined') { manajerActiveTab = action; if (typeof renderApp === 'function') renderApp(); goTop(); }
+        else if (role === 'anggota') {
           if (action === 'beranda') goTop();
           else if (action === 'shu') scrollToHeading('Transparansi');
           else if (action === 'simpanan') scrollToHeading('Mutasi Simpanan');
           else if (action === 'pinjaman') scrollToHeading('Pinjaman');
           else if (action === 'sandi' && typeof openMemberSelfChangePasswordModal === 'function') openMemberSelfChangePasswordModal();
         } else if (role === 'kasir') {
-          if (action === 'atas') goTop();
-          else if (action === 'bayar') scrollToHeading('Total');
+          if (action === 'atas') goTop(); else if (action === 'bayar') scrollToHeading('Total');
         }
         setTimeout(updateBottomNav, 60);
       };
       function buildBtn(icon, label, role, action, isActive, extraCls) {
-        return '<button type="button" class="kmp-bnav-btn ' + (isActive ? 'active ' : '') + (extraCls || '') + '" ' +
-          'onclick="kmpMobileNavAction(\'' + role + '\', \'' + action + '\')">' +
-          '<i data-lucide="' + icon + '"></i><span>' + label + '</span></button>';
+        return '<button type="button" class="kmp-bnav-btn ' + (isActive ? 'active ' : '') + (extraCls || '') + '" onclick="kmpMobileNavAction(\'' + role + '\', \'' + action + '\')"><i data-lucide="' + icon + '"></i><span>' + label + '</span></button>';
       }
       function updateBottomNav() {
         const nav = document.getElementById('kmp-bottom-nav');
         if (!nav) return;
         const session = (typeof authSession !== 'undefined') ? authSession : null;
-        if (!session || !session.role) {
-          nav.classList.add('hidden-nav');
-          document.body.classList.remove('has-bottom-nav');
-          nav.innerHTML = '';
-          return;
-        }
+        if (!session || !session.role) { nav.classList.add('hidden-nav'); document.body.classList.remove('has-bottom-nav'); nav.innerHTML = ''; return; }
         const role = session.role;
         let html = '';
         if (role === 'pengurus') {
           const tab = (typeof pengurusActiveTab !== 'undefined') ? pengurusActiveTab : 'anggota';
-          html =
-            buildBtn('users', 'Anggota', 'pengurus', 'anggota', tab === 'anggota') +
-            buildBtn('wallet', 'Pinjaman', 'pengurus', 'pinjaman', tab === 'pinjaman') +
-            buildBtn('shopping-cart', 'Kasir', 'pengurus', 'kasir', tab === 'kasir') +
-            buildBtn('pie-chart', 'SHU/RAT', 'pengurus', 'shu-rat', tab === 'shu-rat') +
-            buildBtn('log-out', 'Keluar', 'pengurus', 'logout', false, 'bnav-keluar');
+          html = buildBtn('users', 'Anggota', 'pengurus', 'anggota', tab === 'anggota') + buildBtn('wallet', 'Pinjaman', 'pengurus', 'pinjaman', tab === 'pinjaman') + buildBtn('shopping-cart', 'Kasir', 'pengurus', 'kasir', tab === 'kasir') + buildBtn('pie-chart', 'SHU/RAT', 'pengurus', 'shu-rat', tab === 'shu-rat') + buildBtn('log-out', 'Keluar', 'pengurus', 'logout', false, 'bnav-keluar');
         } else if (role === 'manajer') {
           const tab = (typeof manajerActiveTab !== 'undefined') ? manajerActiveTab : 'kasir';
-          html =
-            buildBtn('shopping-cart', 'Kasir', 'manajer', 'kasir', tab === 'kasir') +
-            buildBtn('package-minus', 'Keluar', 'manajer', 'barang-keluar', tab === 'barang-keluar') +
-            buildBtn('boxes', 'Stok', 'manajer', 'stok-retur', tab === 'stok-retur') +
-            buildBtn('clock', 'Shift', 'manajer', 'riwayat-shift', tab === 'riwayat-shift') +
-            buildBtn('log-out', 'Keluar', 'manajer', 'logout', false, 'bnav-keluar');
+          html = buildBtn('shopping-cart', 'Kasir', 'manajer', 'kasir', tab === 'kasir') + buildBtn('package-minus', 'Keluar', 'manajer', 'barang-keluar', tab === 'barang-keluar') + buildBtn('boxes', 'Stok', 'manajer', 'stok-retur', tab === 'stok-retur') + buildBtn('clock', 'Shift', 'manajer', 'riwayat-shift', tab === 'riwayat-shift') + buildBtn('log-out', 'Keluar', 'manajer', 'logout', false, 'bnav-keluar');
         } else if (role === 'kasir') {
-          html =
-            buildBtn('shopping-cart', 'Kasir', 'kasir', 'atas', true) +
-            buildBtn('credit-card', 'Bayar', 'kasir', 'bayar', false) +
-            buildBtn('log-out', 'Keluar', 'kasir', 'logout', false, 'bnav-keluar');
+          html = buildBtn('shopping-cart', 'Kasir', 'kasir', 'atas', true) + buildBtn('credit-card', 'Bayar', 'kasir', 'bayar', false) + buildBtn('log-out', 'Keluar', 'kasir', 'logout', false, 'bnav-keluar');
         } else {
-          html =
-            buildBtn('home', 'Beranda', 'anggota', 'beranda', true) +
-            buildBtn('pie-chart', 'SHU', 'anggota', 'shu', false) +
-            buildBtn('wallet', 'Simpanan', 'anggota', 'simpanan', false) +
-            buildBtn('file-text', 'Pinjaman', 'anggota', 'pinjaman', false) +
-            buildBtn('key-round', 'Sandi', 'anggota', 'sandi', false);
+          html = buildBtn('home', 'Beranda', 'anggota', 'beranda', true) + buildBtn('pie-chart', 'SHU', 'anggota', 'shu', false) + buildBtn('wallet', 'Simpanan', 'anggota', 'simpanan', false) + buildBtn('file-text', 'Pinjaman', 'anggota', 'pinjaman', false) + buildBtn('key-round', 'Sandi', 'anggota', 'sandi', false);
         }
-        nav.innerHTML = html;
-        nav.classList.remove('hidden-nav');
-        document.body.classList.add('has-bottom-nav');
+        nav.innerHTML = html; nav.classList.remove('hidden-nav'); document.body.classList.add('has-bottom-nav');
         if (window.lucide) lucide.createIcons();
       }
       window.addEventListener('DOMContentLoaded', function () {
         setTimeout(updateBottomNav, 120);
         if (typeof window.renderApp === 'function') {
           const origRender = window.renderApp;
-          window.renderApp = function () {
-            origRender.apply(this, arguments);
-            updateBottomNav();
-          };
+          window.renderApp = function () { origRender.apply(this, arguments); updateBottomNav(); };
         }
       });
     })();
@@ -246,28 +146,6 @@
   <script src="./scripts/member-portal.js"></script>
   <script src="./scripts/security.js"></script>
   <script src="./thermal-printer.js"></script>
-
-<script>
-  // Auto-hide header di mode HP saat scroll ke bawah,
-  // muncul kembali hanya ketika scroll mentok ke atas (y <= 15px)
-  (function () {
-    function handleHeaderOnScroll() {
-      if (window.innerWidth > 768) {
-        document.body.classList.remove('header-hidden');
-        return;
-      }
-      const y = window.scrollY || window.pageYOffset || 0;
-      if (y <= 15) {
-        document.body.classList.remove('header-hidden');
-      } else {
-        document.body.classList.add('header-hidden');
-      }
-    }
-
-    window.addEventListener('scroll', handleHeaderOnScroll, { passive: true });
-    window.addEventListener('resize', handleHeaderOnScroll);
-    window.addEventListener('DOMContentLoaded', handleHeaderOnScroll);
-  })();
-</script>
+  <script src="./manager-insights.js"></script>
 </body>
 </html>

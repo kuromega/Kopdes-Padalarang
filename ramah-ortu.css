@@ -1,11 +1,12 @@
 /* =========================================================
-   MODE RAMAH ORANG TUA, HP & TABLET KASIR (v3.1)
+   MODE RAMAH ORANG TUA, HP & TABLET KASIR (v3.2)
    Koperasi Merah Putih Padalarang
-   Fokus:
-   - HP: Font besar, tombol besar, Navigasi Bawah
-   - Tablet Kasir: Penyesuaian otomatis orientasi Portrait vs Landscape
-   - Cetak Struk Thermal: Web Bluetooth ESC/POS + RawBT + Cetak Ulang
+   Termasuk:
+   - Perbaikan ukuran logo di Login & Header
+   - Auto-hide Header di mode HP saat di-scroll ke bawah
+   - Layout Tablet Kasir (Landscape vs Portrait)
    - Status Cloud/Offline & Penguncian Tutup Shift Saat Offline
+   - Panel Ringkasan Performa & Rekomendasi Stok Manajer
    ========================================================= */
 
 :root {
@@ -84,7 +85,10 @@ table td { padding: 0.9rem 0.75rem !important; vertical-align: middle; }
 
 header {
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08) !important;
+  transition: transform 0.28s ease, opacity 0.28s ease !important;
+  will-change: transform;
 }
+
 .kmp-font-toggle {
   min-height: 40px !important;
   padding: 0.35rem 0.75rem !important;
@@ -101,6 +105,47 @@ header {
   background: #9f1d2d !important;
   border-color: #9f1d2d !important;
   color: #ffffff !important;
+}
+
+/* =========================================================
+   PERBAIKAN UKURAN LOGO DI LOGIN & HEADER
+   ========================================================= */
+.login-brand-logo,
+img[src*="kmp-logo"] {
+  width: 72px !important;
+  height: 72px !important;
+  max-width: 72px !important;
+  max-height: 72px !important;
+  object-fit: contain !important;
+  flex-shrink: 0 !important;
+  display: block !important;
+}
+
+header img[src*="kmp-logo"] {
+  width: 44px !important;
+  height: 44px !important;
+  max-width: 44px !important;
+  max-height: 44px !important;
+}
+
+@media (max-width: 720px) {
+  .login-brand-logo {
+    width: 52px !important;
+    height: 52px !important;
+    max-width: 52px !important;
+    max-height: 52px !important;
+  }
+}
+
+/* =========================================================
+   AUTO-HIDE HEADER DI MODE HP SAAT DI-SCROLL KE BAWAH
+   ========================================================= */
+@media (max-width: 768px) {
+  body.header-hidden header {
+    transform: translateY(-100%) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
 }
 
 /* =========================================================
@@ -121,26 +166,10 @@ header {
   background: #f8fafc;
   color: #0f172a;
 }
-#kmp-sync-banner.is-cloud-ok {
-  background: #f0fdf4;
-  border-color: #86efac;
-  color: #14532d;
-}
-#kmp-sync-banner.is-local-pending {
-  background: #fffbeb;
-  border-color: #fcd34d;
-  color: #78350f;
-}
-#kmp-sync-banner.is-offline {
-  background: #fef2f2;
-  border-color: #fca5a5;
-  color: #7f1d1d;
-}
-.kmp-shift-locked {
-  opacity: 0.55 !important;
-  cursor: not-allowed !important;
-  filter: grayscale(0.4);
-}
+#kmp-sync-banner.is-cloud-ok { background: #f0fdf4; border-color: #86efac; color: #14532d; }
+#kmp-sync-banner.is-local-pending { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
+#kmp-sync-banner.is-offline { background: #fef2f2; border-color: #fca5a5; color: #7f1d1d; }
+.kmp-shift-locked { opacity: 0.55 !important; cursor: not-allowed !important; filter: grayscale(0.4); }
 
 /* =========================================================
    BAR PRINTER THERMAL KHUSUS KASIR
@@ -158,10 +187,7 @@ header {
   gap: 10px;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
-#kmp-printer-bar.connected {
-  border-color: #86efac;
-  background: #f0fdf4;
-}
+#kmp-printer-bar.connected { border-color: #86efac; background: #f0fdf4; }
 .kmp-pbar-btn {
   min-height: 42px !important;
   padding: 6px 12px !important;
@@ -173,90 +199,125 @@ header {
   background: #f8fafc;
   color: #0f172a;
 }
-.kmp-pbar-btn.primary {
-  background: #9f1d2d;
-  border-color: #9f1d2d;
-  color: #ffffff;
+.kmp-pbar-btn.primary { background: #9f1d2d; border-color: #9f1d2d; color: #ffffff; }
+.kmp-pbar-btn.success { background: #047857; border-color: #047857; color: #ffffff; }
+.kmp-pbar-btn.secondary { background: #1e293b; border-color: #1e293b; color: #ffffff; }
+
+/* =========================================================
+   PANEL INSIGHT & REKOMENDASI STOK MANAJER
+   ========================================================= */
+#kmp-manager-insights {
+  background: #ffffff;
+  border: 2px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
 }
-.kmp-pbar-btn.success {
-  background: #047857;
-  border-color: #047857;
-  color: #ffffff;
+.kmp-mi-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
 }
-.kmp-pbar-btn.secondary {
-  background: #1e293b;
-  border-color: #1e293b;
-  color: #ffffff;
+.kmp-mi-title {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #0f172a;
 }
+.kmp-mi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.kmp-mi-card {
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.kmp-mi-card .label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.kmp-mi-card .value {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin-top: 2px;
+}
+.kmp-mi-card .sub {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+.kmp-mi-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.kmp-mi-tab {
+  min-height: 38px !important;
+  padding: 4px 12px !important;
+  border-radius: 999px !important;
+  border: 1.5px solid #cbd5e1 !important;
+  background: #f8fafc !important;
+  color: #334155 !important;
+  font-size: 0.82rem !important;
+  font-weight: 800 !important;
+  cursor: pointer;
+}
+.kmp-mi-tab.active {
+  background: #9f1d2d !important;
+  border-color: #9f1d2d !important;
+  color: #ffffff !important;
+}
+.kmp-badge-tambah { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; padding: 3px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 800; white-space: nowrap; }
+.kmp-badge-pas { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 3px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 800; white-space: nowrap; }
+.kmp-badge-kurang { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; padding: 3px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 800; white-space: nowrap; }
 
 /* =========================================================
    KHUSUS TABLET KASIR: LANDSCAPE (Mendatar)
    ========================================================= */
 @media (min-width: 768px) and (max-width: 1180px) and (orientation: landscape) {
-  #app-root {
-    max-width: 100% !important;
-    padding: 0.85rem 1rem 5.5rem !important;
-  }
+  #app-root { max-width: 100% !important; padding: 0.85rem 1rem 5.5rem !important; }
   .lg\:grid-cols-12 {
     display: grid !important;
     grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
     gap: 0.9rem !important;
     align-items: start !important;
   }
-  .lg\:col-span-7,
-  .lg\:col-span-8 {
-    grid-column: span 7 / span 7 !important;
-  }
-  .lg\:col-span-5,
-  .lg\:col-span-4 {
+  .lg\:col-span-7, .lg\:col-span-8 { grid-column: span 7 / span 7 !important; }
+  .lg\:col-span-5, .lg\:col-span-4 {
     grid-column: span 5 / span 5 !important;
     position: sticky !important;
     top: 76px !important;
     max-height: calc(100vh - 96px) !important;
     overflow-y: auto !important;
   }
-  button {
-    min-height: 46px !important;
-    padding-left: 0.85rem !important;
-    padding-right: 0.85rem !important;
-  }
-  #modal-box {
-    max-width: 82vw !important;
-  }
+  button { min-height: 46px !important; padding-left: 0.85rem !important; padding-right: 0.85rem !important; }
+  #modal-box { max-width: 82vw !important; }
 }
 
 /* =========================================================
    KHUSUS TABLET KASIR: PORTRAIT (Tegak)
    ========================================================= */
 @media (min-width: 641px) and (max-width: 1024px) and (orientation: portrait) {
-  #app-root {
-    max-width: 100% !important;
-    padding: 1rem 1rem 6rem !important;
+  #app-root { max-width: 100% !important; padding: 1rem 1rem 6rem !important; }
+  .lg\:grid-cols-12 { display: flex !important; flex-direction: column !important; gap: 1rem !important; }
+  .lg\:col-span-7, .lg\:col-span-8, .lg\:col-span-5, .lg\:col-span-4 {
+    width: 100% !important; position: static !important; max-height: none !important;
   }
-  /* Di orientasi tegak, tampilkan 1 kolom penuh atas-bawah agar tidak sempit */
-  .lg\:grid-cols-12 {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 1rem !important;
-  }
-  .lg\:col-span-7,
-  .lg\:col-span-8,
-  .lg\:col-span-5,
-  .lg\:col-span-4 {
-    width: 100% !important;
-    position: static !important;
-    max-height: none !important;
-  }
-  button {
-    min-height: 50px !important;
-  }
-  #kmp-printer-bar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  #modal-box {
-    max-width: 94vw !important;
-  }
+  button { min-height: 50px !important; }
+  #kmp-printer-bar { flex-direction: column; align-items: stretch; }
+  #modal-box { max-width: 94vw !important; }
 }
 
 /* =========================================================
@@ -311,12 +372,7 @@ header {
 }
 
 @media (max-width: 640px) {
-  #app-root {
-    padding-left: 0.85rem !important;
-    padding-right: 0.85rem !important;
-    padding-top: 1rem !important;
-    padding-bottom: 1.5rem !important;
-  }
+  #app-root { padding-left: 0.85rem !important; padding-right: 0.85rem !important; padding-top: 1rem !important; padding-bottom: 1.5rem !important; }
   .rounded-3xl { border-radius: 1.15rem !important; padding: 1.1rem !important; }
   .rounded-2xl.p-5, .rounded-2xl.p-6 { padding: 1rem !important; }
   .login-role-tabs { grid-template-columns: repeat(2, 1fr) !important; gap: 8px !important; padding: 6px !important; }
@@ -338,48 +394,4 @@ header {
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 3px solid rgba(159, 29, 45, 0.35) !important;
   outline-offset: 1px;
-}
-/* =========================================================
-   PERBAIKAN UKURAN LOGO DI LOGIN & HEADER
-   ========================================================= */
-.login-brand-logo,
-img[src*="kmp-logo"] {
-  width: 72px !important;
-  height: 72px !important;
-  max-width: 72px !important;
-  max-height: 72px !important;
-  object-fit: contain !important;
-  flex-shrink: 0 !important;
-  display: block !important;
-}
-
-header img[src*="kmp-logo"] {
-  width: 44px !important;
-  height: 44px !important;
-  max-width: 44px !important;
-  max-height: 44px !important;
-}
-
-@media (max-width: 720px) {
-  .login-brand-logo {
-    width: 52px !important;
-    height: 52px !important;
-    max-width: 52px !important;
-    max-height: 52px !important;
-  }
-}
-/* =========================================================
-   AUTO-HIDE HEADER DI MODE HP SAAT DI-SCROLL KE BAWAH
-   ========================================================= */
-header {
-  transition: transform 0.28s ease, opacity 0.28s ease !important;
-  will-change: transform;
-}
-
-@media (max-width: 768px) {
-  body.header-hidden header {
-    transform: translateY(-100%) !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
-  }
 }
