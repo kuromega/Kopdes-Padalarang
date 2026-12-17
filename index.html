@@ -246,5 +246,28 @@
   <script src="./scripts/member-portal.js"></script>
   <script src="./scripts/security.js"></script>
   <script src="./thermal-printer.js"></script>
+
+<script>
+  // Auto-hide header di mode HP saat scroll ke bawah,
+  // muncul kembali hanya ketika scroll mentok ke atas (y <= 15px)
+  (function () {
+    function handleHeaderOnScroll() {
+      if (window.innerWidth > 768) {
+        document.body.classList.remove('header-hidden');
+        return;
+      }
+      const y = window.scrollY || window.pageYOffset || 0;
+      if (y <= 15) {
+        document.body.classList.remove('header-hidden');
+      } else {
+        document.body.classList.add('header-hidden');
+      }
+    }
+
+    window.addEventListener('scroll', handleHeaderOnScroll, { passive: true });
+    window.addEventListener('resize', handleHeaderOnScroll);
+    window.addEventListener('DOMContentLoaded', handleHeaderOnScroll);
+  })();
+</script>
 </body>
 </html>
