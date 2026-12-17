@@ -368,3 +368,18 @@ header img[src*="kmp-logo"] {
     max-height: 52px !important;
   }
 }
+/* =========================================================
+   AUTO-HIDE HEADER DI MODE HP SAAT DI-SCROLL KE BAWAH
+   ========================================================= */
+header {
+  transition: transform 0.28s ease, opacity 0.28s ease !important;
+  will-change: transform;
+}
+
+@media (max-width: 768px) {
+  body.header-hidden header {
+    transform: translateY(-100%) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+}
